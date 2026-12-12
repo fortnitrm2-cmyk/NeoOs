@@ -72,6 +72,8 @@ fun CustomizationScreen(
     onResetIconPack: () -> Unit,
     onChooseMtzTheme: () -> Unit = {},
     mtzThemeStatus: String? = null,
+    isDefaultLauncher: Boolean = false,
+    onChooseDefaultLauncher: () -> Unit = {},
     onBack: () -> Unit
  ) {
     var zipUrl by rememberSaveable { mutableStateOf("") }
@@ -105,6 +107,29 @@ fun CustomizationScreen(
             }
 
             Spacer(Modifier.height(22.dp))
+
+            SettingsSection(title = "Приложение главного экрана") {
+                Text(
+                    text = if (isDefaultLauncher) {
+                        "NeoOS выбрана приложением главного экрана."
+                    } else {
+                        "Назначь NeoOS главным экраном, чтобы кнопка «Домой» открывала этот лаунчер."
+                    },
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                androidx.compose.material3.Button(
+                    onClick = onChooseDefaultLauncher,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (isDefaultLauncher) {
+                            "Открыть настройки приложения по умолчанию"
+                        } else {
+                            "Выбрать NeoOS по умолчанию"
+                        }
+                    )
+                }
+            }
 
             SettingsSection(title = "Внешний вид") {
                 Text(
