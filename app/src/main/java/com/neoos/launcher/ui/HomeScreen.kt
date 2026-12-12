@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -853,58 +854,90 @@ private fun HomeWorkspace(
             val selectedFolder = folders.firstOrNull { it.id == selectedFolderId }
             if (selectedFolder != null) {
                 val folderApps = allApps.filter { it.packageName in selectedFolder.packageNames }
-                AlertDialog(
-                    onDismissRequest = { selectedFolderId = null },
-                    title = { Text(selectedFolder.name) },
-                    text = {
-                        if (folderApps.isEmpty()) {
-                            Text("Папка пока пуста")
+                Dialog(onDismissRequest = { selectedFolderId = null }) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = if (settings.liquidGlassEnabled) {
+                            Color(0xE62A2E3A)
                         } else {
-                            androidx.compose.foundation.lazy.LazyColumn(
-                                modifier = Modifier.heightIn(max = 340.dp)
+                            Color(0xFF20232E)
+                        },
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        shadowElevation = 18.dp
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                lazyItems(folderApps, key = { it.packageName }) { app ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TextButton(
-                                            onClick = {
-                                                selectedFolderId = null
-                                                onLaunch(app)
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(app.label)
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                onFoldersChange(
-                                                    folders.map { folder ->
-                                                        if (folder.id == selectedFolder.id) {
-                                                            folder.copy(
-                                                                packageNames = folder.packageNames.filterNot {
-                                                                    it == app.packageName
-                                                                }
-                                                            )
-                                                        } else folder
-                                                    }.filter { it.packageNames.isNotEmpty() }
+                                Text(
+                                    selectedFolder.name,
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { selectedFolderId = null }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = Color.White)
+                                }
+                            }
+                            if (folderApps.isEmpty()) {
+                                Text(
+                                    "Папка пока пуста",
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    modifier = Modifier.padding(vertical = 20.dp)
+                                )
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(3),
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                                    contentPadding = PaddingValues(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(folderApps, key = { it.packageName }) { app ->
+                                        Box {
+                                            AppTile(
+                                                app = app,
+                                                iconSizeDp = 44,
+                                                compact = false,
+                                                onClick = {
+                                                    selectedFolderId = null
+                                                    onLaunch(app)
+                                                },
+                                                iconPackRevision = iconPackRevision
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    onFoldersChange(
+                                                        folders.map { folder ->
+                                                            if (folder.id == selectedFolder.id) {
+                                                                folder.copy(
+                                                                    packageNames = folder.packageNames.filterNot {
+                                                                        it == app.packageName
+                                                                    }
+                                                                )
+                                                            } else folder
+                                                        }.filter { it.packageNames.isNotEmpty() }
+                                                    )
+                                                },
+                                                modifier = Modifier.align(Alignment.TopEnd).size(24.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Убрать из папки",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             }
-                                        ) {
-                                            Icon(Icons.Default.Close, contentDescription = "Убрать из папки")
                                         }
                                     }
                                 }
                             }
                         }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { selectedFolderId = null }) {
-                            Text("Закрыть")
-                        }
                     }
-                )
+                }
             }
 
             val folderToRename = folders.firstOrNull { it.id == renameFolderId }
