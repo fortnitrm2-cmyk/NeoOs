@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -45,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -500,9 +500,7 @@ private fun HomeWorkspace(
     var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
 
     Box(
-        modifier = modifier.fillMaxSize().pointerInput(Unit) {
-            detectTapGestures(onLongPress = { showHomeActions = true })
-        }
+        modifier = modifier.fillMaxSize()
     ) {
         if (wallpaper != null) {
             Image(
@@ -570,6 +568,9 @@ private fun HomeWorkspace(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
                 )
+                IconButton(onClick = { showHomeActions = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Действия рабочего стола", tint = Color.White)
+                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = Color.White)
                 }
