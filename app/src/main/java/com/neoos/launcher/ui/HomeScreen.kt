@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val NeoBackground = Color(0xFF101116)
+private val NeoSurface = Color(0xFF20232E)
 
 @Composable
 fun HomeScreen(
@@ -75,6 +79,26 @@ fun HomeScreen(
 
     var showCustomization by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showAppDrawer by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var apps by remember {
+        mutableStateOf<List<LauncherApp>>(emptyList())
+    }
+
+    var isLoading by remember {
+        mutableStateOf(true)
+    }
+
+    LaunchedEffect(appRepository) {
+        isLoading = true
+        apps = runCatching {
+            appRepository.loadApps()
+        }.getOrDefault(emptyList())
+        isLoading = false
     }
 
     if (showCustomization) {
@@ -90,24 +114,242 @@ fun HomeScreen(
         return
     }
 
-    var apps by remember {
-        mutableStateOf<List<LauncherApp>>(emptyList())
+    val dockApps = remember(apps, settings.dockIconCount) {
+        val preferredWords = listOf(
+            listOf("phone", "телефон", "dialer"),
+            listOf("message", "сообщ", "sms"),
+            listOf("chrome", "browser", "браузер", "интернет"),
+            listOf("camera", "камера")
+        )
+
+        val preferred = preferredWords.mapNotNull { words ->
+            apps.firstOrNull { app ->
+                words.any { word ->
+                    app.label.contains(word, ignoreCase = true)
+                }
+            }
+        }
+
+        (preferred + apps)
+            .distinctBy { it.packageName }
+            .take(settings.dockIconCount.coerceIn(3, 8))
     }
 
+    val desktopApps = remember(apps, settings.gridColumns) {
+        apps.take(settings.gridColumns.coerceIn(3, 5) * 2)
+    }
+
+    if (showAppDrawer) {
+        AppDrawer(
+            apps = apps,
+            isLoading = isLoading,
+            onBack = {
+                showAppDrawer = false
+            },
+            onLaunch = { app ->
+                appRepository.launch(app, context)
+            }
+        )
+    } else {
+        HomeWorkspace(
+            settings = settings,
+            desktopApps = desktopApps,
+            dockApps = dockApps,
+            onOpenSettings = {
+                showCustomization = true
+            },
+            onLaunch = { app ->
+                appRepository.launch(app, context)
+            },
+            modifier = Modifier.pointerInput(showAppDrawer) {
+                var dragDistance = 0f
+
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, amount ->
+                        change.consume()
+                        dragDistance += amount
+                    },
+                    onDragEnd = {
+                        if (dragDistance < -85f) {
+                            showAppDrawer = true
+                        }
+                        dragDistance = 0f
+                    },
+                    onVerticalDragCancel = {
+                        dragDistance = 0f
+                    }
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun HomeWorkspace(
+    settings: HomeSettings,
+    desktopApps: List<LauncherApp>,
+    dockApps: List<LauncherApp>,
+    onOpenSettings: () -> Unit,
+    onLaunch: (LauncherApp) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = Color(settings.accentColor)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF292D40),
+                        Color(0xFF191C28),
+                        NeoBackground
+                    )
+                )
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp)
+        ) {
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "NEOOS",
+                    color = accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp,
+                    modifier = Modifier.weight(1f)
+                )
+
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Настройки",
+                        tint = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(30.dp))
+
+            if (settings.clockVisible) {
+                ClockHeader(settings)
+            }
+
+            Spacer(Modifier.height(34.dp))
+
+            Text(
+                text = "Быстрый запуск",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            if (desktopApps.isNotEmpty()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(
+                        settings.gridColumns.coerceIn(3, 5)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(210.dp),
+                    userScrollEnabled = false,
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    items(
+                        items = desktopApps,
+                        key = { "${it.packageName}/${it.activityName}" }
+                    ) { app ->
+                        AppTile(
+                            app = app,
+                            iconSizeDp = settings.iconSizeDp,
+                            compact = false,
+                            onClick = { onLaunch(app) }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(3) { index ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(
+                                if (index == 0) 7.dp else 5.dp
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                if (index == 0) accent
+                                else Color.White.copy(alpha = 0.35f)
+                            )
+                    )
+                }
+            }
+
+            if (settings.dockEnabled && dockApps.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    color = Color.White.copy(alpha = 0.11f),
+                    shape = RoundedCornerShape(30.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = 8.dp,
+                                vertical = 12.dp
+                            ),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        dockApps.forEach { app ->
+                            AppTile(
+                                app = app,
+                                iconSizeDp = 46,
+                                compact = true,
+                                onClick = { onLaunch(app) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun AppDrawer(
+    apps: List<LauncherApp>,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onLaunch: (LauncherApp) -> Unit
+) {
     var searchText by rememberSaveable {
         mutableStateOf("")
-    }
-
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
-
-    LaunchedEffect(appRepository) {
-        isLoading = true
-        apps = runCatching {
-            appRepository.loadApps()
-        }.getOrDefault(emptyList())
-        isLoading = false
     }
 
     val filteredApps = remember(apps, searchText) {
@@ -120,38 +362,14 @@ fun HomeScreen(
         }
     }
 
-    val dockApps = remember(apps, settings.dockIconCount) {
-        val preferred = listOf(
-            listOf("phone", "телефон", "dialer"),
-            listOf("message", "сообщ", "sms"),
-            listOf("chrome", "browser", "браузер", "интернет"),
-            listOf("camera", "камера")
-        )
-
-        preferred.mapNotNull { words ->
-            apps.firstOrNull { app ->
-                words.any { word ->
-                    app.label.contains(word, ignoreCase = true)
-                }
-            }
-        }.distinctBy { it.packageName }
-            .let { selected ->
-                (selected + apps.filterNot { it in selected })
-                    .distinctBy { it.packageName }
-                    .take(settings.dockIconCount.coerceIn(3, 8))
-            }
-    }
-
-    val accent = Color(settings.accentColor)
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF25283A),
-                        Color(0xFF151722),
+                    colors = listOf(
+                        Color(0xFF252A3A),
+                        Color(0xFF171923),
                         NeoBackground
                     )
                 )
@@ -160,18 +378,40 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
 
-            if (settings.clockVisible) {
-                ClockHeader(
-                    settings = settings,
-                    accent = accent
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "На рабочий стол",
+                        tint = Color.White
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Все приложения",
+                        color = Color.White,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "${apps.size} приложений",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 12.sp
+                    )
+                }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = searchText,
@@ -187,37 +427,10 @@ fun HomeScreen(
                         contentDescription = "Поиск"
                     )
                 },
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(22.dp)
             )
 
             Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Приложения",
-                    modifier = Modifier.weight(1f),
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                IconButton(
-                    onClick = {
-                        showCustomization = true
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Персонализация",
-                        tint = accent
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
 
             when {
                 isLoading -> {
@@ -228,8 +441,8 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "Загрузка приложений…",
-                            color = Color.LightGray
+                            text = "Загрузка приложений…",
+                            color = Color.White.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -242,88 +455,45 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Приложения не найдены",
-                            color = Color.LightGray
+                            text = "Ничего не найдено",
+                            color = Color.White.copy(alpha = 0.65f)
                         )
                     }
                 }
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(
-                            settings.gridColumns.coerceIn(3, 8)
-                        ),
+                        columns = GridCells.Adaptive(minSize = 76.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(
                             top = 4.dp,
-                            bottom = 16.dp
+                            bottom = 24.dp
                         ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         items(
                             items = filteredApps,
-                            key = {
-                                "${it.packageName}/${it.activityName}"
-                            }
+                            key = { "${it.packageName}/${it.activityName}" }
                         ) { app ->
                             AppTile(
                                 app = app,
-                                compact = false,
-                                iconSizeDp = settings.iconSizeDp,
-                                onClick = {
-                                    appRepository.launch(app, context)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (settings.dockEnabled) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    color = Color.White.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(28.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 8.dp,
-                                vertical = 10.dp
-                            ),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        dockApps.forEach { app ->
-                            AppTile(
-                                app = app,
-                                compact = true,
                                 iconSizeDp = 48,
-                                onClick = {
-                                    appRepository.launch(app, context)
-                                }
+                                compact = false,
+                                onClick = { onLaunch(app) }
                             )
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun ClockHeader(
-    settings: HomeSettings,
-    accent: Color
-) {
+private fun ClockHeader(settings: HomeSettings) {
     var now by remember {
         mutableStateOf(LocalDateTime.now())
     }
@@ -364,24 +534,14 @@ private fun ClockHeader(
             color = Color.White.copy(alpha = 0.72f),
             fontSize = 15.sp
         )
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = "NEOOS",
-            color = accent,
-            fontSize = 11.sp,
-            letterSpacing = 4.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
 @Composable
 private fun AppTile(
     app: LauncherApp,
-    compact: Boolean,
     iconSizeDp: Int,
+    compact: Boolean,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -413,15 +573,12 @@ private fun AppTile(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(
-                horizontal = 2.dp,
-                vertical = 4.dp
-            ),
+            .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier.size(
-                if (compact) 48.dp else iconSizeDp.coerceIn(40, 96).dp
+                iconSizeDp.coerceIn(40, 96).dp
             ),
             contentAlignment = Alignment.Center
         ) {
@@ -431,7 +588,7 @@ private fun AppTile(
                     contentDescription = app.label,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(15.dp)),
                     contentScale = ContentScale.Fit
                 )
             } else {
@@ -439,7 +596,7 @@ private fun AppTile(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
-                        .background(Color(0xFF343747)),
+                        .background(NeoSurface),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -452,7 +609,7 @@ private fun AppTile(
         }
 
         if (!compact) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
                 text = app.label,
