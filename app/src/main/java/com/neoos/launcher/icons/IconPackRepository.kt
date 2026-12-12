@@ -131,9 +131,20 @@ class IconPackRepository(context: Context) {
             } ?: error("В ZIP не найден appfilter.xml")
 
             val xml = zip.getInputStream(filterEntry).use { input ->
-                input.readNBytes(MAX_XML_BYTES + 1)
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_XML_BYTES) {
+                        "appfilter.xml слишком большой"
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
             }
-            require(xml.size <= MAX_XML_BYTES) { "appfilter.xml слишком большой" }
 
             val resourceNames = parseAppFilter(xml)
             require(resourceNames.isNotEmpty()) {
