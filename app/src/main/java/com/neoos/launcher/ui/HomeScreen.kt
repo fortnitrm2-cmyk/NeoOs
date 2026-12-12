@@ -169,11 +169,11 @@ fun HomeScreen(
                 context.startActivity(Intent(context, SettingsActivity::class.java))
             },
             onChooseDefaultLauncher = {
-                val request = if (
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                    roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
-                ) {
-                    roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                val request = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    roleManager
+                        ?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
+                        ?.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                        ?: Intent(Settings.ACTION_HOME_SETTINGS)
                 } else {
                     Intent(Settings.ACTION_HOME_SETTINGS)
                 }
