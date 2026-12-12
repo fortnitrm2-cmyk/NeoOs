@@ -6,9 +6,11 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,14 +141,30 @@ fun HomeScreen(
         folders.flatMap { it.packageNames }.toSet()
     }
 
+    val pageCount = settings.pageCount.coerceIn(1, 9)
+    val currentPage = settings.currentPage.coerceIn(0, pageCount - 1)
+    val appsPerPage = settings.gridColumns.coerceIn(3, 5) * 2
+
     val desktopApps = remember(
         apps,
         settings.gridColumns,
-        appsInsideFolders
+        appsInsideFolders,
+        currentPage
     ) {
         apps.filterNot {
             it.packageName in appsInsideFolders
-        }.take(settings.gridColumns.coerceIn(3, 5) * 2)
+        }.drop(currentPage * appsPerPage).take(appsPerPage)
+    }
+
+    LaunchedEffect(settings.currentPage, settings.pageCount) {
+        if (settings.currentPage != currentPage || settings.pageCount != pageCount) {
+            settingsViewModel.updateSettings {
+                it.copy(
+                    pageCount = pageCount,
+                    currentPage = currentPage
+                )
+            }
+        }
     }
 
     if (showAppDrawer) {
@@ -173,25 +191,55 @@ fun HomeScreen(
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
-            modifier = Modifier.pointerInput(showAppDrawer) {
-                var dragDistance = 0f
+            onPageChange = { page ->
+                settingsViewModel.updateSettings {
+                    it.copy(currentPage = page.coerceIn(0, pageCount - 1))
+                }
+            },
+            modifier = Modifier
+                .pointerInput(showAppDrawer) {
+                    var dragDistance = 0f
 
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, amount ->
-                        change.consume()
-                        dragDistance += amount
-                    },
-                    onDragEnd = {
-                        if (dragDistance < -85f) {
-                            showAppDrawer = true
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            change.consume()
+                            dragDistance += amount
+                        },
+                        onDragEnd = {
+                            if (dragDistance < -85f) {
+                                showAppDrawer = true
+                            }
+                            dragDistance = 0f
+                        },
+                        onDragCancel = {
+                            dragDistance = 0f
                         }
-                        dragDistance = 0f
-                    },
-                    onDragCancel = {
-                        dragDistance = 0f
-                    }
-                )
-            }
+                    )
+                }
+                .pointerInput(currentPage, pageCount) {
+                    var dragDistance = 0f
+
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragDistance += amount
+                        },
+                        onDragEnd = {
+                            when {
+                                dragDistance < -70f && currentPage < pageCount - 1 ->
+                                    settingsViewModel.updateSettings {
+                                        it.copy(currentPage = currentPage + 1)
+                                    }
+                                dragDistance > 70f && currentPage > 0 ->
+                                    settingsViewModel.updateSettings {
+                                        it.copy(currentPage = currentPage - 1)
+                                    }
+                            }
+                            dragDistance = 0f
+                        },
+                        onDragCancel = { dragDistance = 0f }
+                    )
+                }
         )
     }
 }
@@ -207,6 +255,7 @@ private fun HomeWorkspace(
     dockApps: List<LauncherApp>,
     onOpenSettings: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
+    onPageChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accent = Color(settings.accentColor)
@@ -302,7 +351,10 @@ private fun HomeWorkspace(
 
             Spacer(Modifier.height(12.dp))
 
-            HomeWidgetsSection()
+            HomeWidgetsSection(
+                currentPage = settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1),
+                pageCount = settings.pageCount.coerceIn(1, 9)
+            )
 
             Spacer(Modifier.height(12.dp))
 
@@ -356,16 +408,18 @@ private fun HomeWorkspace(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                repeat(3) { index ->
+                repeat(settings.pageCount.coerceIn(1, 9)) { index ->
+                    val selected = index == settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1)
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
-                            .size(if (index == 0) 7.dp else 5.dp)
+                            .size(if (selected) 7.dp else 5.dp)
                             .clip(CircleShape)
                             .background(
-                                if (index == 0) accent
+                                if (selected) accent
                                 else Color.White.copy(alpha = 0.35f)
                             )
+                            .clickable { onPageChange(index) }
                     )
                 }
             }
