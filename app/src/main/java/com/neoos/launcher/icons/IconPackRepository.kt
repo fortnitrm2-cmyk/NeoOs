@@ -34,7 +34,11 @@ class IconPackRepository(context: Context) {
     fun installedPacks(): List<InstalledIconPack> {
         val actions = listOf(
             "org.adw.launcher.THEMES",
-            "com.novalauncher.THEME"
+            "com.novalauncher.THEME",
+            "com.teslacoilsw.launcher.THEME",
+            "com.anddoes.launcher.THEME",
+            "com.dlto.atom.launcher.THEME",
+            "com.gau.go.launcherex.theme"
         )
 
         return actions.flatMap { action ->
@@ -230,9 +234,7 @@ class IconPackRepository(context: Context) {
     fun activePackLabel(): String? {
         val type = preferences.getString(KEY_TYPE, null) ?: return null
         val source = preferences.getString(KEY_SOURCE, null) ?: return null
-        return if (type == "zip") "ZIP: импортированный набор" else {
-            installedPacks().firstOrNull { it.packageName == source }?.label ?: source
-        }
+        return if (type == "zip") "ZIP: импортированный набор" else source
     }
 
     fun clear() {
