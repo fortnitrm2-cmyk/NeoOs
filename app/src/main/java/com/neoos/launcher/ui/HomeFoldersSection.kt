@@ -26,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -321,24 +320,24 @@ fun HomeFoldersSection(
             title = { Text("Размер: ${selectedFolder.name}") },
             text = {
                 Column {
-                    Text("Ширина: ${resizeWidth.toInt()} яч.")
-                    Slider(
-                        value = resizeWidth,
-                        onValueChange = { resizeWidth = it },
-                        valueRange = 1f..4f,
-                        steps = 2
-                    )
-
+                    Text("Выбери размер папки", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(12.dp))
-
-                    Text("Высота: ${resizeHeight.toInt()} яч.")
-                    Slider(
-                        value = resizeHeight,
-                        onValueChange = { resizeHeight = it },
-                        valueRange = 1f..4f,
-                        steps = 2
-                    )
+                    listOf(1 to 1, 2 to 1, 2 to 2, 3 to 2, 3 to 3).forEach { (width, height) ->
+                        TextButton(
+                            onClick = {
+                                resizeWidth = width.toFloat()
+                                resizeHeight = height.toFloat()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "${width} × ${height}" +
+                                    if (resizeWidth.toInt() == width && resizeHeight.toInt() == height) "  ✓" else ""
+                            )
+                        }
+                    }
                 }
+            }
             },
             confirmButton = {
                 TextButton(
