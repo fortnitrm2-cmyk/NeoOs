@@ -37,13 +37,8 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:exported="true"
-            android:label="Настройки NeoOS">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:label="Настройки NeoOS" />
 
         <activity
             android:name=".MainActivity"
