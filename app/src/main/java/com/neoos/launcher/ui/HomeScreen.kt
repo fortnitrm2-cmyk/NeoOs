@@ -630,7 +630,33 @@ private fun HomeWorkspace(
                                 candidate.packageName != app.packageName &&
                                     appTileBounds[candidate.packageName]?.contains(dropPoint) == true
                             }
-                            if (target != null) onReorderApps(app, target)
+                            if (target != null) {
+                                val alreadyGrouped = folders.any { folder ->
+                                    app.packageName in folder.packageNames ||
+                                        target.packageName in folder.packageNames
+                                }
+                                if (!alreadyGrouped) {
+                                    val cleanedFolders = folders.map { folder ->
+                                        folder.copy(
+                                            packageNames = folder.packageNames.filterNot {
+                                                it == app.packageName ||
+                                                    it == target.packageName
+                                            }
+                                        )
+                                    }.filter { it.packageNames.isNotEmpty() }
+                                    onFoldersChange(
+                                        cleanedFolders + HomeFolder(
+                                            name = target.label,
+                                            packageNames = listOf(
+                                                target.packageName,
+                                                app.packageName
+                                            )
+                                        )
+                                    )
+                                } else {
+                                    onReorderApps(app, target)
+                                }
+                            }
                         },
                         onPositioned = { bounds ->
                             if (appTileBounds[app.packageName] != bounds) {
