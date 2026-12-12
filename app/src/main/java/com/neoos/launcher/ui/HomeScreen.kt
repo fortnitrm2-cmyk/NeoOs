@@ -46,7 +46,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,6 +138,30 @@ fun HomeScreen(
     var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
+    val wallpaperPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            settingsViewModel.updateSettings {
+                it.copy(wallpaperUri = uri.toString())
+            }
+        }
+    }
+
+    LaunchedEffect(appRepository) {
+        isLoading = true
+        apps = runCatching {
+            appRepository.loadApps()
+        }.getOrDefault(emptyList())
+        isLoading = false
+    }
+
     if (!settings.setupCompleted) {
         FirstRunSetupScreen(
             isDefaultLauncher = isDefaultLauncher,
@@ -165,30 +188,6 @@ fun HomeScreen(
             }
         )
         return
-    }
-
-    val wallpaperPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
-            settingsViewModel.updateSettings {
-                it.copy(wallpaperUri = uri.toString())
-            }
-        }
-    }
-
-    LaunchedEffect(appRepository) {
-        isLoading = true
-        apps = runCatching {
-            appRepository.loadApps()
-        }.getOrDefault(emptyList())
-        isLoading = false
     }
 
     if (showCustomization) {
