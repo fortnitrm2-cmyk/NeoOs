@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.neoos.launcher.LauncherApp
 import com.neoos.launcher.LauncherAppRepository
+import com.neoos.launcher.home.HomeSettings
+import com.neoos.launcher.home.HomeSettingsViewModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -63,15 +65,21 @@ private val NeoBackground = Color(0xFF101116)
 private val NeoAccent = Color(0xFFB9AEFF)
 
 @Composable
-fun HomeScreen(appRepository: LauncherAppRepository) {
+fun HomeScreen(
+    appRepository: LauncherAppRepository,
+    settingsViewModel: HomeSettingsViewModel
+) {
+    val settings by settingsViewModel.settings
     val context = LocalContext.current
 
     var apps by remember {
         mutableStateOf<List<LauncherApp>>(emptyList())
     }
+
     var searchText by rememberSaveable {
         mutableStateOf("")
     }
+
     var isLoading by remember {
         mutableStateOf(true)
     }
@@ -85,13 +93,16 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
     }
 
     val filteredApps = remember(apps, searchText) {
-        if (searchText.isBlank()) apps
-        else apps.filter {
-            it.label.contains(searchText.trim(), ignoreCase = true)
+        if (searchText.isBlank()) {
+            apps
+        } else {
+            apps.filter {
+                it.label.contains(searchText.trim(), ignoreCase = true)
+            }
         }
     }
 
-    val dockApps = remember(apps) {
+    val dockApps = remember(apps, settings.dockIconCount) {
         val preferred = listOf(
             listOf("phone", "телефон", "dialer"),
             listOf("message", "сообщ", "sms"),
@@ -109,7 +120,7 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
             .let { selected ->
                 (selected + apps.filterNot { it in selected })
                     .distinctBy { it.packageName }
-                    .take(4)
+                    .take(settings.dockIconCount.coerceIn(1, 8))
             }
     }
 
@@ -133,7 +144,9 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
         ) {
             Spacer(Modifier.height(24.dp))
 
-            ClockHeader()
+            if (settings.clockVisible) {
+                ClockHeader(settings)
+            }
 
             Spacer(Modifier.height(22.dp))
 
@@ -168,16 +181,23 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
             when {
                 isLoading -> {
                     Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Загрузка приложений…", color = Color.LightGray)
+                        Text(
+                            "Загрузка приложений…",
+                            color = Color.LightGray
+                        )
                     }
                 }
 
                 filteredApps.isEmpty() -> {
                     Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -218,28 +238,33 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
                 }
             }
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                color = Color.White.copy(alpha = 0.10f),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Row(
+            if (settings.dockEnabled) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 12.dp),
+                    color = Color.White.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(28.dp)
                 ) {
-                    dockApps.forEach { app ->
-                        AppTile(
-                            app = app,
-                            compact = true,
-                            onClick = {
-                                appRepository.launch(app, context)
-                            }
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = 8.dp,
+                                vertical = 10.dp
+                            ),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        dockApps.forEach { app ->
+                            AppTile(
+                                app = app,
+                                compact = true,
+                                onClick = {
+                                    appRepository.launch(app, context)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -250,7 +275,7 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
 }
 
 @Composable
-private fun ClockHeader() {
+private fun ClockHeader(settings: HomeSettings) {
     var now by remember {
         mutableStateOf(LocalDateTime.now())
     }
@@ -272,14 +297,16 @@ private fun ClockHeader() {
                 "EEEE, d MMMM",
                 Locale("ru")
             )
-        ).replaceFirstChar { it.uppercase() }
+        ).replaceFirstChar {
+            it.uppercase()
+        }
     }
 
     Column {
         Text(
             text = time,
             color = Color.White,
-            fontSize = 62.sp,
+            fontSize = settings.clockSizeSp.coerceIn(24, 100).sp,
             fontWeight = FontWeight.ExtraLight,
             letterSpacing = (-2).sp
         )
@@ -344,8 +371,9 @@ private fun AppTile(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier
-                .size(if (compact) 52.dp else 64.dp),
+            modifier = Modifier.size(
+                if (compact) 52.dp else 64.dp
+            ),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) {
