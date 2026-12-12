@@ -1,8 +1,11 @@
 package com.neoos.launcher.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -28,27 +31,21 @@ fun NeoOSTheme(
         Color.White
     }
 
-    val colors = if (isDark) {
-        darkColorScheme(
-            primary = accent,
-            onPrimary = onAccent,
-            secondary = accent,
-            background = Color(0xFF101116),
-            surface = Color(0xFF191A22),
-            onBackground = Color(0xFFE6E1E9),
-            onSurface = Color(0xFFE6E1E9)
-        )
-    } else {
-        lightColorScheme(
-            primary = accent,
-            onPrimary = onAccent,
-            secondary = accent,
-            background = Color(0xFFF5F3FA),
-            surface = Color.White,
-            onBackground = Color(0xFF19171F),
-            onSurface = Color(0xFF19171F)
-        )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val baseColors = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark ->
+            dynamicDarkColorScheme(context)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicLightColorScheme(context)
+        isDark -> darkColorScheme()
+        else -> lightColorScheme()
     }
+    val colors = baseColors.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        secondary = accent,
+        onSecondary = onAccent
+    )
 
     MaterialTheme(
         colorScheme = colors,
