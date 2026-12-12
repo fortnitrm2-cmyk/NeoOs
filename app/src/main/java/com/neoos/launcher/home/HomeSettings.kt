@@ -28,5 +28,6 @@ data class HomeSettings(
 
     val clockVisible: Boolean = true,
     val clockSizeSp: Int = 62,
-    val setupCompleted: Boolean = false
+    val setupCompleted: Boolean = false,
+    val iconPackVersion: Int = 0
 )
