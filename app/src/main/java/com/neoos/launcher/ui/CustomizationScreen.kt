@@ -64,6 +64,7 @@ fun CustomizationScreen(
     onClearWallpaper: () -> Unit,
     installedIconPacks: List<InstalledIconPack>,
     activeIconPackLabel: String?,
+    onRefreshInstalledPacks: () -> Unit,
     iconPackStatus: String?,
     onSelectInstalledIconPack: (String) -> Unit,
     onImportZip: (String) -> Unit,
@@ -209,6 +210,13 @@ fun CustomizationScreen(
                     text = "Активный набор: ${activeIconPackLabel ?: "Стандартные иконки"}",
                     color = MaterialTheme.colorScheme.onSurface
                 )
+
+                androidx.compose.material3.TextButton(
+                    onClick = onRefreshInstalledPacks,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Обновить список установленных APK")
+                }
 
                 if (installedIconPacks.isEmpty()) {
                     Text(
