@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,7 +64,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val NeoBackground = Color(0xFF101116)
-private val NeoAccent = Color(0xFFB9AEFF)
 
 @Composable
 fun HomeScreen(
@@ -71,6 +72,23 @@ fun HomeScreen(
 ) {
     val settings by settingsViewModel.settings
     val context = LocalContext.current
+
+    var showCustomization by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showCustomization) {
+        CustomizationScreen(
+            settings = settings,
+            onSettingsChange = { updated ->
+                settingsViewModel.updateSettings { updated }
+            },
+            onBack = {
+                showCustomization = false
+            }
+        )
+        return
+    }
 
     var apps by remember {
         mutableStateOf<List<LauncherApp>>(emptyList())
@@ -120,9 +138,11 @@ fun HomeScreen(
             .let { selected ->
                 (selected + apps.filterNot { it in selected })
                     .distinctBy { it.packageName }
-                    .take(settings.dockIconCount.coerceIn(1, 8))
+                    .take(settings.dockIconCount.coerceIn(3, 8))
             }
     }
+
+    val accent = Color(settings.accentColor)
 
     Box(
         modifier = Modifier
@@ -145,7 +165,10 @@ fun HomeScreen(
             Spacer(Modifier.height(24.dp))
 
             if (settings.clockVisible) {
-                ClockHeader(settings)
+                ClockHeader(
+                    settings = settings,
+                    accent = accent
+                )
             }
 
             Spacer(Modifier.height(22.dp))
@@ -169,14 +192,32 @@ fun HomeScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            Text(
-                text = "Приложения",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Приложения",
+                    modifier = Modifier.weight(1f),
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
 
-            Spacer(Modifier.height(12.dp))
+                IconButton(
+                    onClick = {
+                        showCustomization = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Персонализация",
+                        tint = accent
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             when {
                 isLoading -> {
@@ -209,7 +250,9 @@ fun HomeScreen(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 72.dp),
+                        columns = GridCells.Fixed(
+                            settings.gridColumns.coerceIn(3, 8)
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -229,6 +272,7 @@ fun HomeScreen(
                             AppTile(
                                 app = app,
                                 compact = false,
+                                iconSizeDp = settings.iconSizeDp,
                                 onClick = {
                                     appRepository.launch(app, context)
                                 }
@@ -260,6 +304,7 @@ fun HomeScreen(
                             AppTile(
                                 app = app,
                                 compact = true,
+                                iconSizeDp = 48,
                                 onClick = {
                                     appRepository.launch(app, context)
                                 }
@@ -275,7 +320,10 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ClockHeader(settings: HomeSettings) {
+private fun ClockHeader(
+    settings: HomeSettings,
+    accent: Color
+) {
     var now by remember {
         mutableStateOf(LocalDateTime.now())
     }
@@ -321,7 +369,7 @@ private fun ClockHeader(settings: HomeSettings) {
 
         Text(
             text = "NEOOS",
-            color = NeoAccent,
+            color = accent,
             fontSize = 11.sp,
             letterSpacing = 4.sp,
             fontWeight = FontWeight.SemiBold
@@ -333,6 +381,7 @@ private fun ClockHeader(settings: HomeSettings) {
 private fun AppTile(
     app: LauncherApp,
     compact: Boolean,
+    iconSizeDp: Int,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -372,7 +421,7 @@ private fun AppTile(
     ) {
         Box(
             modifier = Modifier.size(
-                if (compact) 52.dp else 64.dp
+                if (compact) 48.dp else iconSizeDp.coerceIn(40, 96).dp
             ),
             contentAlignment = Alignment.Center
         ) {
