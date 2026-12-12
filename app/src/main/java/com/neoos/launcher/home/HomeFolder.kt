@@ -10,7 +10,8 @@ data class HomeFolder(
     val name: String = "Новая папка",
     val packageNames: List<String> = emptyList(),
     val widthCells: Int = 1,
-    val heightCells: Int = 1
+    val heightCells: Int = 1,
+    val pageIndex: Int = 0
 )
 
 class HomeFolderRepository(context: Context) {
@@ -59,7 +60,8 @@ class HomeFolderRepository(context: Context) {
                             heightCells = item.optInt(
                                 "height",
                                 1
-                            ).coerceIn(1, 4)
+                            ).coerceIn(1, 4),
+                            pageIndex = item.optInt("page", 0).coerceIn(0, 8)
                         )
                     )
                 }
@@ -83,6 +85,7 @@ class HomeFolderRepository(context: Context) {
                 put("packages", packages)
                 put("width", folder.widthCells.coerceIn(1, 4))
                 put("height", folder.heightCells.coerceIn(1, 4))
+                put("page", folder.pageIndex.coerceIn(0, 8))
             }
 
             array.put(item)
