@@ -1105,6 +1105,14 @@ private fun AppTile(
         }
     ) {
         DropdownMenuItem(
+            text = { Text("Изменить рабочий стол") },
+            onClick = {
+                showAppMenu = false
+                onEnterEditMode()
+            }
+        )
+
+        DropdownMenuItem(
             text = { Text("Открыть") },
             onClick = {
                 showAppMenu = false
