@@ -147,6 +147,7 @@ fun HomeScreen(
             },
             installedIconPacks = installedIconPacks,
             activeIconPackLabel = activeIconPackLabel,
+            onRefreshInstalledPacks = { iconPackRevision++ },
             iconPackStatus = iconPackStatus,
             onSelectInstalledIconPack = { packageName ->
                 scope.launch {
