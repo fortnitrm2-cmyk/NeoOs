@@ -2,6 +2,7 @@
 package com.neoos.launcher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +112,7 @@ fun CustomizationScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            SettingsSection(title = "Приложение главного экрана") {
+            SettingsSection(title = "Приложение главного экрана", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = if (isDefaultLauncher) {
                         "NeoOS выбрана приложением главного экрана."
@@ -134,7 +135,7 @@ fun CustomizationScreen(
                 }
             }
 
-            SettingsSection(title = "Внешний вид") {
+            SettingsSection(title = "Внешний вид", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = "Тема интерфейса",
                     color = MaterialTheme.colorScheme.onSurface
@@ -165,6 +166,25 @@ fun CustomizationScreen(
                         )
                     }
                 }
+
+                Spacer(Modifier.height(14.dp))
+
+                SettingSwitch(
+                    title = "Liquid Glass",
+                    checked = settings.liquidGlassEnabled,
+                    onCheckedChange = { enabled ->
+                        onSettingsChange(settings.copy(liquidGlassEnabled = enabled))
+                    }
+                )
+                Text(
+                    text = if (settings.liquidGlassEnabled) {
+                        "Стеклянные полупрозрачные поверхности включены. Отключи эффект, если важнее максимальная простота и производительность."
+                    } else {
+                        "Используется обычное оформление без стеклянных поверхностей."
+                    },
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
+                    fontSize = 13.sp
+                )
 
                 Spacer(Modifier.height(18.dp))
 
@@ -208,7 +228,7 @@ fun CustomizationScreen(
                 }
             }
 
-            SettingsSection(title = "Обои") {
+            SettingsSection(title = "Обои", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = if (settings.wallpaperUri.isNullOrBlank()) {
                         "Сейчас используются стандартные обои NeoOS"
@@ -235,7 +255,7 @@ fun CustomizationScreen(
                 }
             }
 
-            SettingsSection(title = "Иконки приложений") {
+            SettingsSection(title = "Иконки приложений", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = "Активный набор: ${activeIconPackLabel ?: "Стандартные иконки"}",
                     color = MaterialTheme.colorScheme.onSurface
@@ -313,7 +333,7 @@ fun CustomizationScreen(
                 }
             }
 
-            SettingsSection(title = "Темы MTZ") {
+            SettingsSection(title = "Темы MTZ", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = "Импортируй тему Xiaomi в формате .mtz. NeoOS применит совместимые обои, акцентный цвет и иконки, если архив содержит подходящие ресурсы.",
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
@@ -336,7 +356,7 @@ fun CustomizationScreen(
                 )
             }
 
-            SettingsSection(title = "Рабочий стол") {
+            SettingsSection(title = "Рабочий стол", glassEnabled = settings.liquidGlassEnabled) {
                 SettingSlider(
                     title = "Количество столбцов",
                     value = settings.gridColumns.coerceIn(3, 5),
@@ -383,7 +403,7 @@ fun CustomizationScreen(
                 )
             }
 
-            SettingsSection(title = "Док-панель") {
+            SettingsSection(title = "Док-панель", glassEnabled = settings.liquidGlassEnabled) {
                 SettingSwitch(
                     title = "Показывать док-панель",
                     checked = settings.dockEnabled,
@@ -406,7 +426,7 @@ fun CustomizationScreen(
                 )
             }
 
-            SettingsSection(title = "Часы") {
+            SettingsSection(title = "Часы", glassEnabled = settings.liquidGlassEnabled) {
                 SettingSwitch(
                     title = "Показывать часы",
                     checked = settings.clockVisible,
@@ -437,12 +457,33 @@ fun CustomizationScreen(
 @Composable
 private fun SettingsSection(
     title: String,
+    glassEnabled: Boolean,
     content: @Composable () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
+            .padding(vertical = 8.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                if (glassEnabled) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                }
+            )
+            .then(
+                if (glassEnabled) {
+                    Modifier.border(
+                        BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)
+                        ),
+                        RoundedCornerShape(26.dp)
+                    )
+                } else Modifier
+            )
+            .padding(horizontal = 18.dp, vertical = 18.dp)
     ) {
         Text(
             text = title,
@@ -451,10 +492,8 @@ private fun SettingsSection(
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         content()
-        Spacer(Modifier.height(18.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     }
 }
 
