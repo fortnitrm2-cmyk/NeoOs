@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +120,10 @@ private fun findFreeWidgetPlacement(
 }
 
 @Composable
-fun HomeWidgetsSection() {
+fun HomeWidgetsSection(
+    currentPage: Int,
+    pageCount: Int
+) {
     val context = LocalContext.current
     val activity = context.findActivity() ?: return
 
@@ -135,16 +139,6 @@ fun HomeWidgetsSection() {
         mutableStateOf(widgetHost.loadWidgetPlacements())
     }
 
-    var currentPage by remember(widgetHost) {
-        mutableStateOf(
-            widgetHost.loadCurrentPage()
-                .coerceAtMost(widgetHost.loadPageCount() - 1)
-        )
-    }
-
-    var pageCount by remember(widgetHost) {
-        mutableStateOf(widgetHost.loadPageCount())
-    }
 
     var pendingWidgetId by remember {
         mutableStateOf<Int?>(null)
@@ -157,6 +151,22 @@ fun HomeWidgetsSection() {
     fun refreshWidgets() {
         widgetIds = widgetHost.loadWidgetIds()
         placements = widgetHost.loadWidgetPlacements()
+    }
+
+    LaunchedEffect(widgetHost, currentPage, pageCount) {
+        val safePageCount = pageCount.coerceIn(1, 9)
+        widgetHost.savePageCount(safePageCount)
+        widgetHost.saveCurrentPage(currentPage.coerceIn(0, safePageCount - 1))
+
+        val adjustedPlacements = widgetHost.loadWidgetPlacements().map { placement ->
+            if (placement.page >= safePageCount) {
+                placement.copy(page = safePageCount - 1)
+            } else {
+                placement
+            }
+        }
+        widgetHost.saveWidgetPlacements(adjustedPlacements)
+        refreshWidgets()
     }
 
     fun placeNewWidget(id: Int) {
@@ -373,88 +383,6 @@ fun HomeWidgetsSection() {
                     contentDescription = null
                 )
                 Text("Добавить")
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            IconButton(
-                enabled = currentPage > 0,
-                onClick = {
-                    currentPage--
-                    widgetHost.saveCurrentPage(currentPage)
-                }
-            ) {
-                Icon(
-                    Icons.Default.KeyboardArrowLeft,
-                    contentDescription = "Предыдущая страница",
-                    tint = Color.White
-                )
-            }
-
-            Text(
-                text = "Страница ${currentPage + 1} из $pageCount",
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-
-            IconButton(
-                enabled = currentPage < pageCount - 1,
-                onClick = {
-                    currentPage++
-                    widgetHost.saveCurrentPage(currentPage)
-                }
-            ) {
-                Icon(
-                    Icons.Default.KeyboardArrowRight,
-                    contentDescription = "Следующая страница",
-                    tint = Color.White
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            TextButton(
-                enabled = pageCount < 9,
-                onClick = {
-                    pageCount = (pageCount + 1).coerceAtMost(9)
-                    widgetHost.savePageCount(pageCount)
-                }
-            ) {
-                Text("＋ Добавить страницу")
-            }
-
-            TextButton(
-                enabled = pageCount > 1,
-                onClick = {
-                    val newCount = pageCount - 1
-                    val moved = placements.map { placement ->
-                        if (placement.page >= newCount) {
-                            placement.copy(page = newCount - 1)
-                        } else {
-                            placement
-                        }
-                    }
-
-                    pageCount = newCount
-                    currentPage = currentPage.coerceAtMost(newCount - 1)
-
-                    widgetHost.savePageCount(newCount)
-                    widgetHost.saveCurrentPage(currentPage)
-                    widgetHost.saveWidgetPlacements(moved)
-
-                    placements = widgetHost.loadWidgetPlacements()
-                }
-            ) {
-                Text("Удалить последнюю")
             }
         }
 
