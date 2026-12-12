@@ -468,6 +468,7 @@ private fun HomeWorkspace(
     var folderTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
     var dropTargetFolderId by remember { mutableStateOf<String?>(null) }
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
+    var addingAppsToFolderId by remember { mutableStateOf<String?>(null) }
     var folderMenuId by remember { mutableStateOf<String?>(null) }
     var renameFolderId by remember { mutableStateOf<String?>(null) }
     var resizeFolderId by remember { mutableStateOf<String?>(null) }
@@ -878,6 +879,9 @@ private fun HomeWorkspace(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
+                                TextButton(onClick = { addingAppsToFolderId = selectedFolder.id }) {
+                                    Text("Добавить", color = Color(0xFFD6CBFF))
+                                }
                                 IconButton(onClick = { selectedFolderId = null }) {
                                     Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = Color.White)
                                 }
@@ -938,6 +942,51 @@ private fun HomeWorkspace(
                         }
                     }
                 }
+            }
+
+            val folderToAddApps = folders.firstOrNull { it.id == addingAppsToFolderId }
+            if (folderToAddApps != null) {
+                val availableApps = allApps.filter {
+                    it.packageName !in folderToAddApps.packageNames
+                }
+                AlertDialog(
+                    onDismissRequest = { addingAppsToFolderId = null },
+                    title = { Text("Добавить приложения") },
+                    text = {
+                        if (availableApps.isEmpty()) {
+                            Text("Все приложения уже находятся в этой папке")
+                        } else {
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.heightIn(max = 360.dp)
+                            ) {
+                                lazyItems(availableApps, key = { it.packageName }) { app ->
+                                    TextButton(
+                                        onClick = {
+                                            onFoldersChange(
+                                                folders.map { folder ->
+                                                    if (folder.id == folderToAddApps.id) {
+                                                        folder.copy(
+                                                            packageNames = (folder.packageNames + app.packageName).distinct()
+                                                        )
+                                                    } else folder
+                                                }
+                                            )
+                                            addingAppsToFolderId = null
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(app.label)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { addingAppsToFolderId = null }) {
+                            Text("Готово")
+                        }
+                    }
+                )
             }
 
             val folderToRename = folders.firstOrNull { it.id == renameFolderId }
