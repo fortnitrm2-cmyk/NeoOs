@@ -1177,34 +1177,36 @@ private fun AppTile(
                     ).background(Color(0xFF9CCBFF).copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                 } else Modifier
             )
-            .pointerInput(app.packageName) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { start ->
-                        isDragging = true
-                        dragOffset = Offset.Zero
-                        dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
-                        onDragPosition(dropPoint.takeIf { it.isSpecified })
-                    },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        dragOffset += amount
-                        dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
-                        onDragPosition(dropPoint.takeIf { it.isSpecified })
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        dragOffset = Offset.Zero
-                        if (dropPoint.isSpecified) onDropTo(dropPoint)
-                        onDragPosition(null)
-                        dropPoint = Offset.Unspecified
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        dragOffset = Offset.Zero
-                        onDragPosition(null)
-                        dropPoint = Offset.Unspecified
-                    }
-                )
+            .pointerInput(app.packageName, compact) {
+                if (!compact) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { start ->
+                            isDragging = true
+                            dragOffset = Offset.Zero
+                            dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
+                            onDragPosition(dropPoint.takeIf { it.isSpecified })
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragOffset += amount
+                            dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
+                            onDragPosition(dropPoint.takeIf { it.isSpecified })
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            dragOffset = Offset.Zero
+                            if (dropPoint.isSpecified) onDropTo(dropPoint)
+                            onDragPosition(null)
+                            dropPoint = Offset.Unspecified
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffset = Offset.Zero
+                            onDragPosition(null)
+                            dropPoint = Offset.Unspecified
+                        }
+                    )
+                }
             }
             .clickable(onClick = onClick)
             .padding(
