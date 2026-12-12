@@ -112,6 +112,30 @@ fun CustomizationScreen(
 
             Spacer(Modifier.height(22.dp))
 
+            SettingsSection(title = "Текущий профиль", glassEnabled = settings.liquidGlassEnabled) {
+                Text(
+                    text = if (isDefaultLauncher) "NeoOS используется как главный экран" else "NeoOS готова к настройке",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Сетка: ${settings.gridColumns} × ${settings.gridRows}  •  Страниц: ${settings.pageCount}",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = "Оформление: ${if (settings.liquidGlassEnabled) "Neo Glass" else "Стандартное"}  •  Тема: ${when (settings.themeMode) { ThemeMode.SYSTEM -> "Системная"; ThemeMode.DARK -> "Тёмная"; ThemeMode.LIGHT -> "Светлая" }}",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = if (settings.wallpaperUri.isNullOrBlank()) "Обои: системные" else "Обои: пользовательские",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    fontSize = 13.sp
+                )
+            }
+
             SettingsSection(title = "Приложение главного экрана", glassEnabled = settings.liquidGlassEnabled) {
                 Text(
                     text = if (isDefaultLauncher) {
