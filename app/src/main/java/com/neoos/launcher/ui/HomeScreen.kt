@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -128,6 +129,7 @@ fun HomeScreen(
         }
     }
     val folderRepository = remember(context) { HomeFolderRepository(context) }
+    val appOrderRepository = remember(context) { com.neoos.launcher.home.HomeAppOrderRepository(context) }
     val iconPackRepository = remember(context) { IconPackRepository(context) }
     val scope = rememberCoroutineScope()
     var iconPackRevision by remember { mutableStateOf(0) }
@@ -142,6 +144,7 @@ fun HomeScreen(
     var showCustomization by rememberSaveable { mutableStateOf(false) }
     var showAppDrawer by rememberSaveable { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
+    var savedAppOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
     val wallpaperPicker = rememberLauncherForActivityResult(
@@ -165,7 +168,13 @@ fun HomeScreen(
         apps = runCatching {
             appRepository.loadApps()
         }.getOrDefault(emptyList())
+        savedAppOrder = appOrderRepository.order(apps.map { it.packageName })
         isLoading = false
+    }
+
+    val orderedApps = remember(apps, savedAppOrder) {
+        val byPackage = apps.associateBy { it.packageName }
+        savedAppOrder.mapNotNull { byPackage[it] } + apps.filterNot { it.packageName in savedAppOrder }
     }
 
     if (!settings.setupCompleted) {
@@ -294,12 +303,12 @@ fun HomeScreen(
     val appsPerPage = adaptiveGridColumns * adaptiveGridRows
 
     val desktopApps = remember(
-        apps,
+        orderedApps,
         adaptiveGridColumns,
         appsInsideFolders,
         currentPage
     ) {
-        apps.filterNot {
+        orderedApps.filterNot {
             it.packageName in appsInsideFolders
         }.drop(currentPage * appsPerPage).take(appsPerPage)
     }
@@ -344,6 +353,12 @@ fun HomeScreen(
             },
             onOpenDrawer = { showAppDrawer = true },
             onOpenCustomization = { showCustomization = true },
+            onReorderApps = { app, direction ->
+                val currentIndex = savedAppOrder.indexOf(app.packageName)
+                if (currentIndex >= 0) {
+                    savedAppOrder = appOrderRepository.move(savedAppOrder, currentIndex, currentIndex + direction)
+                }
+            },
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
@@ -456,6 +471,7 @@ private fun HomeWorkspace(
     onOpenSettings: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenCustomization: () -> Unit,
+    onReorderApps: (LauncherApp, Int) -> Unit,
     onLaunch: (LauncherApp) -> Unit,
     iconPackRevision: Int,
     onPageChange: (Int) -> Unit,
@@ -464,6 +480,7 @@ private fun HomeWorkspace(
     val accent = Color(settings.accentColor)
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
     var showHomeActions by remember { mutableStateOf(false) }
+    var editMode by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize().pointerInput(Unit) {
@@ -562,8 +579,11 @@ private fun HomeWorkspace(
                         app = app,
                         iconSizeDp = settings.iconSizeDp,
                         compact = false,
-                        onClick = { onLaunch(app) },
-                        iconPackRevision = iconPackRevision
+                        onClick = { if (!editMode) onLaunch(app) },
+                        iconPackRevision = iconPackRevision,
+                        editMode = editMode,
+                        onEnterEditMode = { editMode = true; showHomeActions = true },
+                        onReorder = { direction -> onReorderApps(app, direction) }
                     )
                 }
             }
@@ -644,7 +664,7 @@ private fun HomeWorkspace(
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
-                            "Настройки рабочего стола",
+                            if (editMode) "Режим редактирования" else "Настройки рабочего стола",
                             color = Color(0xFF20212A),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold
@@ -657,6 +677,10 @@ private fun HomeWorkspace(
                             HomeAction(Modifier.weight(1f), "Обои и стиль", "Изменить внешний вид") {
                                 showHomeActions = false
                                 onOpenCustomization()
+                            }
+                            HomeAction(Modifier.weight(1f), if (editMode) "Готово" else "Изменить экран", if (editMode) "Завершить" else "Переместить значки") {
+                                editMode = !editMode
+                                showHomeActions = false
                             }
                             HomeAction(Modifier.weight(1f), "Приложения", "Открыть список") {
                                 showHomeActions = false
@@ -927,7 +951,10 @@ private fun AppTile(
     iconSizeDp: Int,
     compact: Boolean,
     onClick: () -> Unit,
-    iconPackRevision: Int = 0
+    iconPackRevision: Int = 0,
+    editMode: Boolean = false,
+    onEnterEditMode: () -> Unit = {},
+    onReorder: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val iconPackRepository = remember(context) { IconPackRepository(context) }
@@ -969,9 +996,35 @@ private fun AppTile(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
-                    showAppMenu = true
+                    if (editMode) onEnterEditMode() else showAppMenu = true
                 }
             )
+            .pointerInput(editMode) {
+                if (editMode) {
+                    var dragX = 0f
+                    var dragY = 0f
+                    detectDragGesturesAfterLongPress(
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragX += amount.x
+                            dragY += amount.y
+                        },
+                        onDragEnd = {
+                            val direction = when {
+                                kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX > 35f -> 1
+                                kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX < -35f -> -1
+                                dragY > 35f -> 1
+                                dragY < -35f -> -1
+                                else -> 0
+                            }
+                            if (direction != 0) onReorder(direction)
+                            dragX = 0f
+                            dragY = 0f
+                        },
+                        onDragCancel = { dragX = 0f; dragY = 0f }
+                    )
+                }
+            }
             .padding(
                 horizontal = 2.dp,
                 vertical = 4.dp
@@ -1008,6 +1061,10 @@ private fun AppTile(
                     )
                 }
             }
+        }
+
+        if (editMode) {
+            Text("✥", color = Color.White, fontSize = 12.sp)
         }
 
         if (!compact) {
