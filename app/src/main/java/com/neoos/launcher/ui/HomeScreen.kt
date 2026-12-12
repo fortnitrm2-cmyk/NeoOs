@@ -290,7 +290,8 @@ fun HomeScreen(
         screenWidthDp >= 600 -> 6
         else -> settings.gridColumns.coerceIn(3, 5)
     }
-    val appsPerPage = adaptiveGridColumns * 2
+    val adaptiveGridRows = if (screenWidthDp >= 900) 6 else settings.gridRows.coerceIn(3, 10)
+    val appsPerPage = adaptiveGridColumns * adaptiveGridRows
 
     val desktopApps = remember(
         apps,
@@ -329,6 +330,7 @@ fun HomeScreen(
         HomeWorkspace(
             settings = settings,
             gridColumns = adaptiveGridColumns,
+            gridRows = adaptiveGridRows,
             desktopApps = desktopApps,
             allApps = apps,
             folders = folders,
@@ -445,6 +447,7 @@ private fun rememberWallpaperImage(uriString: String?): ImageBitmap? {
 private fun HomeWorkspace(
     settings: HomeSettings,
     gridColumns: Int,
+    gridRows: Int,
     desktopApps: List<LauncherApp>,
     allApps: List<LauncherApp>,
     folders: List<HomeFolder>,
@@ -710,11 +713,12 @@ private fun AppDrawer(
         mutableStateOf("")
     }
 
-    val filteredApps = remember(apps, searchText) {
+    val sortedApps = remember(apps) { apps.sortedBy { it.label.lowercase(Locale.getDefault()) } }
+    val filteredApps = remember(sortedApps, searchText) {
         if (searchText.isBlank()) {
-            apps
+            sortedApps
         } else {
-            apps.filter {
+            sortedApps.filter {
                 it.label.contains(
                     searchText.trim(),
                     ignoreCase = true
@@ -763,14 +767,14 @@ private fun AppDrawer(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Все приложения",
+                        text = "Приложения",
                         color = Color.White,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Normal
                     )
 
                     Text(
-                        text = "${apps.size} приложений",
+                        text = "${filteredApps.size} из ${apps.size}",
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = 12.sp
                     )
@@ -779,22 +783,31 @@ private fun AppDrawer(
 
             Spacer(Modifier.height(16.dp))
 
-            OutlinedTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = {
-                    Text("Поиск приложений")
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Поиск"
+                shape = RoundedCornerShape(28.dp),
+                color = Color.White.copy(alpha = 0.94f),
+                shadowElevation = 3.dp
+            ) {
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Поиск приложений", color = Color(0xFF687080)) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = "Поиск", tint = Color(0xFF46515F))
+                    },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF20232E),
+                        unfocusedTextColor = Color(0xFF20232E),
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        cursorColor = Color(0xFF4656A8)
                     )
-                },
-                shape = RoundedCornerShape(22.dp)
-            )
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
 
