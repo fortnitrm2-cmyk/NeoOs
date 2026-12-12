@@ -642,31 +642,56 @@ private fun HomeWorkspace(
                                     appTileBounds[candidate.packageName]?.contains(dropPoint) == true
                             }
                             if (target != null) {
-                                val alreadyGrouped = folders.any { folder ->
-                                    app.packageName in folder.packageNames ||
-                                        target.packageName in folder.packageNames
+                                val sourceFolder = folders.firstOrNull {
+                                    app.packageName in it.packageNames
                                 }
-                                if (!alreadyGrouped) {
-                                    val cleanedFolders = folders.map { folder ->
-                                        folder.copy(
-                                            packageNames = folder.packageNames.filterNot {
-                                                it == app.packageName ||
-                                                    it == target.packageName
+                                val targetFolder = folders.firstOrNull {
+                                    target.packageName in it.packageNames
+                                }
+                                val updatedFolders = when {
+                                    sourceFolder != null && targetFolder != null &&
+                                        sourceFolder.id != targetFolder.id -> {
+                                        folders.filterNot { it.id == sourceFolder.id }.map { folder ->
+                                            if (folder.id == targetFolder.id) {
+                                                folder.copy(
+                                                    packageNames = (folder.packageNames +
+                                                        sourceFolder.packageNames).distinct()
+                                                )
+                                            } else folder
+                                        }
+                                    }
+                                    targetFolder != null -> {
+                                        folders.map { folder ->
+                                            if (folder.id == targetFolder.id) {
+                                                folder.copy(
+                                                    packageNames = (folder.packageNames +
+                                                        app.packageName).distinct()
+                                                )
+                                            } else {
+                                                folder.copy(
+                                                    packageNames = folder.packageNames.filterNot {
+                                                        it == app.packageName
+                                                    }
+                                                )
                                             }
-                                        )
-                                    }.filter { it.packageNames.isNotEmpty() }
-                                    onFoldersChange(
-                                        cleanedFolders + HomeFolder(
-                                            name = target.label,
-                                            packageNames = listOf(
-                                                target.packageName,
-                                                app.packageName
-                                            )
-                                        )
+                                        }.filter { it.packageNames.isNotEmpty() }
+                                    }
+                                    sourceFolder != null -> {
+                                        folders.map { folder ->
+                                            if (folder.id == sourceFolder.id) {
+                                                folder.copy(
+                                                    packageNames = (folder.packageNames +
+                                                        target.packageName).distinct()
+                                                )
+                                            } else folder
+                                        }
+                                    }
+                                    else -> folders + HomeFolder(
+                                        name = target.label,
+                                        packageNames = listOf(target.packageName, app.packageName)
                                     )
-                                } else {
-                                    onReorderApps(app, target)
                                 }
+                                onFoldersChange(updatedFolders)
                             }
                         },
                         onPositioned = { bounds ->
@@ -1199,36 +1224,35 @@ private fun AppTile(
                     ).background(Color(0xFF9CCBFF).copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                 } else Modifier
             )
-            .pointerInput(editMode) {
-                if (editMode) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { start ->
-                            isDragging = true
-                            dragOffset = Offset.Zero
-                            dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
-                            onDragPosition(dropPoint.takeIf { it.isSpecified })
-                        },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragOffset += amount
-                            dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
-                            onDragPosition(dropPoint.takeIf { it.isSpecified })
-                        },
-                        onDragEnd = {
-                            isDragging = false
-                            dragOffset = Offset.Zero
-                            if (dropPoint.isSpecified) onDropTo(dropPoint)
-                            onDragPosition(null)
-                            dropPoint = Offset.Unspecified
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                            dragOffset = Offset.Zero
-                            onDragPosition(null)
-                            dropPoint = Offset.Unspecified
-                        }
-                    )
-                }
+            .pointerInput(app.packageName) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { start ->
+                        isDragging = true
+                        onEnterEditMode()
+                        dragOffset = Offset.Zero
+                        dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
+                        onDragPosition(dropPoint.takeIf { it.isSpecified })
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragOffset += amount
+                        dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
+                        onDragPosition(dropPoint.takeIf { it.isSpecified })
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        dragOffset = Offset.Zero
+                        if (dropPoint.isSpecified) onDropTo(dropPoint)
+                        onDragPosition(null)
+                        dropPoint = Offset.Unspecified
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        dragOffset = Offset.Zero
+                        onDragPosition(null)
+                        dropPoint = Offset.Unspecified
+                    }
+                )
             }
             .combinedClickable(
                 onClick = onClick,
