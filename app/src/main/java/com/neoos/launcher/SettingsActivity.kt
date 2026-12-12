@@ -17,6 +17,7 @@ import com.neoos.launcher.home.HomeSettingsViewModel
 import com.neoos.launcher.icons.IconPackRepository
 import com.neoos.launcher.ui.CustomizationScreen
 import com.neoos.launcher.ui.theme.NeoOSTheme
+import com.neoos.launcher.themes.MtzThemeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +33,9 @@ class SettingsActivity : ComponentActivity() {
             val context = this@SettingsActivity
             val iconPackRepository = remember(context) {
                 IconPackRepository(context)
+            }
+            val mtzThemeRepository = remember(context) {
+                MtzThemeRepository(context)
             }
             val scope = rememberCoroutineScope()
             var refreshKey by remember { mutableStateOf(0) }
@@ -55,6 +59,38 @@ class SettingsActivity : ComponentActivity() {
                     }
                     settingsViewModel.updateSettings {
                         it.copy(wallpaperUri = uri.toString())
+                    }
+                }
+            }
+
+            val mtzPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    scope.launch {
+                        val importedResult = withContext(Dispatchers.IO) {
+                            mtzThemeRepository.importTheme(uri)
+                        }
+                        if (importedResult.isSuccess) {
+                            val imported = importedResult.getOrThrow()
+                            settingsViewModel.updateSettings { current ->
+                                current.copy(
+                                    wallpaperUri = imported.wallpaperUri ?: current.wallpaperUri,
+                                    accentColor = imported.accentColor ?: current.accentColor
+                                )
+                            }
+                            val iconResult = withContext(Dispatchers.IO) {
+                                iconPackRepository.importArchiveFile(imported.archiveFile)
+                            }
+                            status = if (iconResult.isSuccess) {
+                                "Применена тема «${imported.name}». Иконок: ${iconResult.getOrThrow()}."
+                            } else {
+                                "Применена тема «${imported.name}». Иконки не найдены или формат не поддержан."
+                            }
+                            refreshKey++
+                        } else {
+                            status = "Не удалось импортировать MTZ: ${importedResult.exceptionOrNull()?.message ?: "неизвестная ошибка"}"
+                        }
                     }
                 }
             }
@@ -119,6 +155,10 @@ class SettingsActivity : ComponentActivity() {
                         refreshKey++
                         status = "Используются стандартные иконки."
                     },
+                    onChooseMtzTheme = {
+                        mtzPicker.launch(arrayOf("*/*"))
+                    },
+                    mtzThemeStatus = status,
                     onBack = { finish() }
                 )
             }
