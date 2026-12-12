@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -339,6 +340,7 @@ fun HomeScreen(
                 context.startActivity(Intent(context, SettingsActivity::class.java))
             },
             onOpenDrawer = { showAppDrawer = true },
+            onOpenCustomization = { showCustomization = true },
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
@@ -449,6 +451,7 @@ private fun HomeWorkspace(
     dockApps: List<LauncherApp>,
     onOpenSettings: () -> Unit,
     onOpenDrawer: () -> Unit,
+    onOpenCustomization: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
     iconPackRevision: Int,
     onPageChange: (Int) -> Unit,
@@ -456,8 +459,13 @@ private fun HomeWorkspace(
 ) {
     val accent = Color(settings.accentColor)
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
+    var showHomeActions by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.fillMaxSize().pointerInput(Unit) {
+            detectTapGestures(onLongPress = { showHomeActions = true })
+        }
+    ) {
         if (wallpaper != null) {
             Image(
                 bitmap = wallpaper,
@@ -613,6 +621,78 @@ private fun HomeWorkspace(
             }
         }
 
+        if (showHomeActions) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.30f))
+                    .clickable { showHomeActions = false },
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 18.dp)
+                        .clickable(enabled = false) {},
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color(0xFFF4F1FA),
+                    shadowElevation = 12.dp
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "Настройки рабочего стола",
+                            color = Color(0xFF20212A),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HomeAction(Modifier.weight(1f), "Обои и стиль", "Изменить внешний вид") {
+                                showHomeActions = false
+                                onOpenCustomization()
+                            }
+                            HomeAction(Modifier.weight(1f), "Виджеты", "Настроить экран") {
+                                showHomeActions = false
+                                onOpenSettings()
+                            }
+                            HomeAction(Modifier.weight(1f), "Настройки", "Рабочий стол") {
+                                showHomeActions = false
+                                onOpenSettings()
+                            }
+                        }
+                        TextButton(onClick = { showHomeActions = false }) {
+                            Text("Готово", color = Color(0xFF4656A8))
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+}
+
+
+@Composable
+private fun HomeAction(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(title, color = Color(0xFF252631), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, color = Color(0xFF686A76), fontSize = 10.sp)
+        }
     }
 }
 
