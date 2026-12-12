@@ -308,9 +308,6 @@ fun HomeScreen(
     val appsInsideFolders = remember(folders) {
         folders.flatMap { it.packageNames }.toSet()
     }
-    val pageFolders = remember(folders, currentPage) {
-        folders.filter { it.pageIndex == currentPage }
-    }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val adaptiveGridColumns = when {
         screenWidthDp >= 900 -> 9
@@ -460,6 +457,10 @@ private fun HomeWorkspace(
     modifier: Modifier = Modifier
 ) {
     val accent = Color(settings.accentColor)
+    val currentPage = settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1)
+    val pageFolders = remember(folders, currentPage) {
+        folders.filter { it.pageIndex == currentPage }
+    }
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
     var showHomeActions by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
