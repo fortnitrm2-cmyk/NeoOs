@@ -734,12 +734,30 @@ private fun HomeWorkspace(
                             modifier = Modifier.size(settings.iconSizeDp.coerceIn(40, 96).dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = Color(0xFFD6CBFF),
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (folderApps.isEmpty()) {
+                                Icon(
+                                    Icons.Default.Folder,
+                                    contentDescription = null,
+                                    tint = Color(0xFFD6CBFF),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    folderApps.take(4).chunked(2).forEach { iconRow ->
+                                        Row(horizontalArrangement = Arrangement.Center) {
+                                            iconRow.forEach { folderApp ->
+                                                AppTile(
+                                                    app = folderApp,
+                                                    iconSizeDp = 22,
+                                                    compact = true,
+                                                    onClick = { selectedFolderId = folder.id },
+                                                    iconPackRevision = iconPackRevision
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             Text(
                                 text = folderApps.size.toString(),
                                 color = Color.White,
