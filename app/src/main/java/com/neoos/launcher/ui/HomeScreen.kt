@@ -636,6 +636,7 @@ private fun HomeWorkspace(
                         app = app,
                         iconSizeDp = settings.iconSizeDp,
                         compact = false,
+                        dragEnabled = true,
                         onClick = { if (!editMode) onLaunch(app) },
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
@@ -1307,6 +1308,7 @@ private fun AppTile(
     app: LauncherApp,
     iconSizeDp: Int,
     compact: Boolean,
+    dragEnabled: Boolean = false,
     onClick: () -> Unit,
     iconPackRevision: Int = 0,
     editMode: Boolean = false,
@@ -1372,8 +1374,8 @@ private fun AppTile(
                     ).background(Color(0xFF9CCBFF).copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                 } else Modifier
             )
-            .pointerInput(app.packageName, compact) {
-                if (!compact) {
+            .pointerInput(app.packageName, compact, dragEnabled) {
+                if (dragEnabled && !compact) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { start ->
                             isDragging = true
