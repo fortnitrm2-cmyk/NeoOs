@@ -2,9 +2,12 @@ package com.neoos.launcher.ui
 
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -97,6 +100,22 @@ fun HomeScreen(
     var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
+    val wallpaperPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            settingsViewModel.updateSettings {
+                it.copy(wallpaperUri = uri.toString())
+            }
+        }
+    }
+
     LaunchedEffect(appRepository) {
         isLoading = true
         apps = runCatching {
@@ -110,6 +129,12 @@ fun HomeScreen(
             settings = settings,
             onSettingsChange = { updated ->
                 settingsViewModel.updateSettings { updated }
+            },
+            onSelectWallpaper = {
+                wallpaperPicker.launch(arrayOf("image/*"))
+            },
+            onClearWallpaper = {
+                settingsViewModel.updateSettings { it.copy(wallpaperUri = null) }
             },
             onBack = { showCustomization = false }
         )
@@ -260,20 +285,73 @@ private fun HomeWorkspace(
 ) {
     val accent = Color(settings.accentColor)
     var showWorkspaceMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val wallpaper by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = settings.wallpaperUri
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val rawUri = settings.wallpaperUri
+            if (rawUri.isNullOrBlank()) {
+                null
+            } else {
+                runCatching {
+                    val uri = Uri.parse(rawUri)
+                    val bounds = BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                    val largest = maxOf(bounds.outWidth, bounds.outHeight)
+                    val sample = if (largest > 2048) {
+                        (largest / 2048).coerceAtLeast(1)
+                    } else 1
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                    }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF292D40),
-                        Color(0xFF191C28),
-                        NeoBackground
-                    )
-                )
-            )
     ) {
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper!!,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF292D40),
+                                Color(0xFF191C28),
+                                NeoBackground
+                            )
+                        )
+                    )
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = if (wallpaper != null) 0.38f else 0f))
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
