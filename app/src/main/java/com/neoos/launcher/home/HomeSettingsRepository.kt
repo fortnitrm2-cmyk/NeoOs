@@ -25,6 +25,7 @@ class HomeSettingsRepository(context: Context) {
             wallpaperUri = preferences.getString("wallpaper_uri", null),
             themeMode = theme,
             accentColor = preferences.getLong("accent_color", 0xFFB9AEFF),
+            liquidGlassEnabled = preferences.getBoolean("liquid_glass_enabled", true),
 
             gridColumns = preferences.getInt("grid_columns", 4).coerceIn(3, 8),
             gridRows = preferences.getInt("grid_rows", 5).coerceIn(3, 10),
@@ -62,6 +63,7 @@ class HomeSettingsRepository(context: Context) {
             .putString("wallpaper_uri", settings.wallpaperUri)
             .putString("theme_mode", settings.themeMode.name)
             .putLong("accent_color", settings.accentColor)
+            .putBoolean("liquid_glass_enabled", settings.liquidGlassEnabled)
 
             .putInt("grid_columns", settings.gridColumns.coerceIn(3, 8))
             .putInt("grid_rows", settings.gridRows.coerceIn(3, 10))
