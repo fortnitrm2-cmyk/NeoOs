@@ -147,6 +147,8 @@ fun HomeWidgetsSection(
         mutableStateOf(false)
     }
 
+    var resizingPlacement by remember { mutableStateOf<HomeWidgetPlacement?>(null) }
+
     fun refreshWidgets() {
         widgetIds = widgetHost.loadWidgetIds()
         placements = widgetHost.loadWidgetPlacements()
@@ -472,163 +474,11 @@ fun HomeWidgetsSection(
                                             }
                                         )
 
-                                        Text(
-                                            text = "Позиция: ${placement.column + 1}, ${placement.row + 1}",
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            fontSize = 10.sp
-                                        )
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
-                                            verticalAlignment = Alignment.CenterVertically
+                                        TextButton(
+                                            onClick = { resizingPlacement = placement },
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            TextButton(
-                                                enabled = placement.column > 0,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            column = placement.column - 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("←")
-                                            }
-
-                                            TextButton(
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            row = placement.row - 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("↑")
-                                            }
-
-                                            TextButton(
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            row = placement.row + 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("↓")
-                                            }
-
-                                            TextButton(
-                                                enabled = placement.column + placement.spanX < WIDGET_GRID_COLUMNS,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            column = placement.column + 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("→")
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            TextButton(
-                                                enabled = placement.spanX > 1,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            spanX = placement.spanX - 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("− ширина")
-                                            }
-
-                                            TextButton(
-                                                enabled = placement.spanX < WIDGET_GRID_COLUMNS,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            spanX = placement.spanX + 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("+ ширина")
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            TextButton(
-                                                enabled = placement.spanY > 1,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            spanY = placement.spanY - 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("− высота")
-                                            }
-
-                                            TextButton(
-                                                enabled = placement.spanY < 6,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            spanY = placement.spanY + 1
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("+ высота")
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            TextButton(
-                                                enabled = currentPage > 0,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            page = currentPage - 1,
-                                                            column = 0,
-                                                            row = 0
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("← Страница")
-                                            }
-
-                                            TextButton(
-                                                enabled = currentPage < pageCount - 1,
-                                                onClick = {
-                                                    updatePlacement(
-                                                        placement.copy(
-                                                            page = currentPage + 1,
-                                                            column = 0,
-                                                            row = 0
-                                                        )
-                                                    )
-                                                }
-                                            ) {
-                                                Text("Страница →")
-                                            }
+                                            Text("Изменить размер виджета")
                                         }
                                     }
                                 }
@@ -692,6 +542,33 @@ fun HomeWidgetsSection(
                 }
             }
         }
+    }
+
+    resizingPlacement?.let { placement ->
+        AlertDialog(
+            onDismissRequest = { resizingPlacement = null },
+            title = { Text("Размер виджета") },
+            text = {
+                Column {
+                    listOf(2 to 2, 3 to 2, 4 to 2, 4 to 3, 4 to 4).forEach { (width, height) ->
+                        TextButton(
+                            onClick = {
+                                updatePlacement(placement.copy(spanX = width, spanY = height))
+                                resizingPlacement = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("${width} × ${height}")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { resizingPlacement = null }) {
+                    Text("Закрыть")
+                }
+            }
+        )
     }
 
     if (showWidgetPickerError) {
