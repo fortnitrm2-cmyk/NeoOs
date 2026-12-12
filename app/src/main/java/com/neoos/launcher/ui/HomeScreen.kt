@@ -384,49 +384,6 @@ fun HomeScreen(
                 }
             },
             modifier = Modifier
-                .pointerInput(showAppDrawer) {
-                    var dragDistance = 0f
-
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, amount ->
-                            change.consume()
-                            dragDistance += amount
-                        },
-                        onDragEnd = {
-                            if (dragDistance < -85f) {
-                                showAppDrawer = true
-                            }
-                            dragDistance = 0f
-                        },
-                        onDragCancel = {
-                            dragDistance = 0f
-                        }
-                    )
-                }
-                .pointerInput(currentPage, pageCount) {
-                    var dragDistance = 0f
-
-                    detectHorizontalDragGestures(
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            dragDistance += amount
-                        },
-                        onDragEnd = {
-                            when {
-                                dragDistance < -70f && currentPage < pageCount - 1 ->
-                                    settingsViewModel.updateSettings {
-                                        it.copy(currentPage = currentPage + 1)
-                                    }
-                                dragDistance > 70f && currentPage > 0 ->
-                                    settingsViewModel.updateSettings {
-                                        it.copy(currentPage = currentPage - 1)
-                                    }
-                            }
-                            dragDistance = 0f
-                        },
-                        onDragCancel = { dragDistance = 0f }
-                    )
-                }
         )
     }
 }
@@ -500,7 +457,45 @@ private fun HomeWorkspace(
     var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
 
     Box(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(editMode, settings.currentPage, settings.pageCount) {
+                if (!editMode) {
+                    var dragDistance = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            change.consume()
+                            dragDistance += amount
+                        },
+                        onDragEnd = {
+                            if (dragDistance < -85f) onOpenDrawer()
+                            dragDistance = 0f
+                        },
+                        onDragCancel = { dragDistance = 0f }
+                    )
+                }
+            }
+            .pointerInput(editMode, settings.currentPage, settings.pageCount) {
+                if (!editMode) {
+                    var dragDistance = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragDistance += amount
+                        },
+                        onDragEnd = {
+                            val page = settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1)
+                            val count = settings.pageCount.coerceIn(1, 9)
+                            when {
+                                dragDistance < -70f && page < count - 1 -> onPageChange(page + 1)
+                                dragDistance > 70f && page > 0 -> onPageChange(page - 1)
+                            }
+                            dragDistance = 0f
+                        },
+                        onDragCancel = { dragDistance = 0f }
+                    )
+                }
+            }
     ) {
         if (wallpaper != null) {
             Image(
