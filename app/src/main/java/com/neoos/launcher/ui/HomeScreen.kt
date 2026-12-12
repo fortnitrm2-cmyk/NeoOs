@@ -1097,7 +1097,7 @@ private fun AppTile(
     onEnterEditMode: () -> Unit = {},
     onDropTo: (Offset) -> Unit = {},
     onPositioned: (Rect) -> Unit = {},
-    onAddToFolder: () -> Unit = {}
+    onAddToFolder: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val iconPackRepository = remember(context) { IconPackRepository(context) }
@@ -1254,13 +1254,15 @@ private fun AppTile(
             }
         )
 
-        DropdownMenuItem(
-            text = { Text("Добавить в папку") },
-            onClick = {
-                showAppMenu = false
-                onAddToFolder()
-            }
-        )
+        if (onAddToFolder != null) {
+            DropdownMenuItem(
+                text = { Text("Добавить в папку") },
+                onClick = {
+                    showAppMenu = false
+                    onAddToFolder.invoke()
+                }
+            )
+        }
 
         DropdownMenuItem(
             text = { Text("Открыть") },
