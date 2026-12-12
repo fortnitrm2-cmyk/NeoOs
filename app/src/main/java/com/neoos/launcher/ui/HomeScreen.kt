@@ -175,7 +175,7 @@ fun HomeScreen(
                         }
                         dragDistance = 0f
                     },
-                    onVerticalDragCancel = {
+                    onDragCancel = {
                         dragDistance = 0f
                     }
                 )
