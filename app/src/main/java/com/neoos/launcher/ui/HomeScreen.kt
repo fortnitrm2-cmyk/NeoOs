@@ -732,7 +732,12 @@ private fun HomeWorkspace(
                                                 current.copy(packageNames = withoutApp)
                                             }
                                         }
-                                        onFoldersChange(updated)
+                                        onFoldersChange(
+                                            updated.filter { current ->
+                                                current.id == folder.id ||
+                                                    current.packageNames.isNotEmpty()
+                                            }
+                                        )
                                         appToMoveToFolder = null
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -752,6 +757,8 @@ private fun HomeWorkspace(
                                         it == selectedApp.packageName
                                     }
                                 )
+                            }.filter { folder ->
+                                folder.packageNames.isNotEmpty()
                             }
                             onFoldersChange(
                                 cleaned + HomeFolder(
