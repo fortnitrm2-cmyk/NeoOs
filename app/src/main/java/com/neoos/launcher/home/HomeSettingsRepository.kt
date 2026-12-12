@@ -48,7 +48,8 @@ class HomeSettingsRepository(context: Context) {
 
             clockVisible = preferences.getBoolean("clock_visible", true),
             clockSizeSp = preferences.getInt("clock_size", 62)
-                .coerceIn(24, 120)
+                .coerceIn(24, 120),
+            setupCompleted = preferences.getBoolean("setup_completed", false)
         )
     }
 
@@ -79,6 +80,7 @@ class HomeSettingsRepository(context: Context) {
 
             .putBoolean("clock_visible", settings.clockVisible)
             .putInt("clock_size", settings.clockSizeSp.coerceIn(24, 120))
+            .putBoolean("setup_completed", settings.setupCompleted)
             .apply()
     }
 }
