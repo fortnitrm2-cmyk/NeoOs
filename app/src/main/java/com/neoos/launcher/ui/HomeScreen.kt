@@ -1,5 +1,6 @@
 package com.neoos.launcher.ui
 
+import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -247,6 +248,7 @@ fun HomeScreen(
     if (showAppDrawer) {
         AppDrawer(
             apps = apps,
+            settings = settings,
             isLoading = isLoading,
             onBack = { showAppDrawer = false },
             onLaunch = { app ->
@@ -323,6 +325,47 @@ fun HomeScreen(
     }
 }
 
+
+@Composable
+private fun rememberWallpaperImage(uriString: String?): ImageBitmap? {
+    val context = LocalContext.current
+    val wallpaper by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = uriString
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (uriString.isNullOrBlank()) {
+                    WallpaperManager.getInstance(context).drawable
+                        ?.toBitmap(width = 1080, height = 1920)
+                        ?.asImageBitmap()
+                } else {
+                    val uri = Uri.parse(uriString)
+                    val bounds = BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                    val largest = maxOf(bounds.outWidth, bounds.outHeight)
+                    val sample = if (largest > 2048) {
+                        (largest / 2048).coerceAtLeast(1)
+                    } else {
+                        1
+                    }
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                    }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    return wallpaper
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeWorkspace(
@@ -342,37 +385,7 @@ private fun HomeWorkspace(
     var showWorkspaceMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    val wallpaper by produceState<ImageBitmap?>(
-        initialValue = null,
-        key1 = settings.wallpaperUri
-    ) {
-        value = withContext(Dispatchers.IO) {
-            val rawUri = settings.wallpaperUri
-            if (rawUri.isNullOrBlank()) {
-                null
-            } else {
-                runCatching {
-                    val uri = Uri.parse(rawUri)
-                    val bounds = BitmapFactory.Options().apply {
-                        inJustDecodeBounds = true
-                    }
-                    context.contentResolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it, null, bounds)
-                    }
-                    val largest = maxOf(bounds.outWidth, bounds.outHeight)
-                    val sample = if (largest > 2048) {
-                        (largest / 2048).coerceAtLeast(1)
-                    } else 1
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = sample
-                    }
-                    context.contentResolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
-                    }
-                }.getOrNull()
-            }
-        }
-    }
+    val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
 
     Box(
         modifier = modifier
@@ -404,7 +417,7 @@ private fun HomeWorkspace(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (wallpaper != null) 0.38f else 0f))
+                .background(Color.Black.copy(alpha = if (wallpaper != null) 0.14f else 0f))
         )
 
         Column(
@@ -418,15 +431,7 @@ private fun HomeWorkspace(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "NEOOS",
-                    color = accent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp,
-                    modifier = Modifier.weight(1f)
-                )
-
+                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         imageVector = Icons.Default.Settings,
@@ -444,15 +449,7 @@ private fun HomeWorkspace(
 
             Spacer(Modifier.height(28.dp))
 
-            Text(
-                text = "Быстрый запуск",
-                color = Color.White.copy(alpha = 0.75f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(Modifier.height(16.dp))
-
+            Spacer(Modifier.height(12.dp))
             if (desktopApps.isNotEmpty()) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(
@@ -597,6 +594,7 @@ private fun HomeWorkspace(
 @Composable
 private fun AppDrawer(
     apps: List<LauncherApp>,
+    settings: HomeSettings,
     isLoading: Boolean,
     onBack: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
@@ -619,19 +617,27 @@ private fun AppDrawer(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF252A3A),
-                        Color(0xFF171923),
-                        NeoBackground
-                    )
-                )
+    Box(modifier = Modifier.fillMaxSize()) {
+        val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
-    ) {
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NeoBackground)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.30f))
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -653,7 +659,7 @@ private fun AppDrawer(
                         text = "Все приложения",
                         color = Color.White,
                         fontSize = 23.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Normal
                     )
 
                     Text(
@@ -890,7 +896,7 @@ private fun AppTile(
             Text(
                 text = app.label,
                 color = Color.White,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
