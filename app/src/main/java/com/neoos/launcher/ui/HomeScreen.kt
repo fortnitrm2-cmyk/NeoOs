@@ -1149,12 +1149,6 @@ private fun AppTile(
                 scaleY = if (isDragging) 1.06f else 1f
             }
             .clip(RoundedCornerShape(18.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    if (!editMode) showAppMenu = true
-                }
-            )
             .pointerInput(editMode) {
                 if (editMode) {
                     detectDragGesturesAfterLongPress(
@@ -1182,6 +1176,12 @@ private fun AppTile(
                     )
                 }
             }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    if (!editMode) showAppMenu = true
+                }
+            )
             .padding(
                 horizontal = 2.dp,
                 vertical = 4.dp
