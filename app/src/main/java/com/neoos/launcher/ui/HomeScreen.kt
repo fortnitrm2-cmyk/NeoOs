@@ -748,7 +748,7 @@ private fun HomeWorkspace(
                                             iconRow.forEach { folderApp ->
                                                 AppTile(
                                                     app = folderApp,
-                                                    iconSizeDp = 22,
+                                                    iconSizeDp = 16,
                                                     compact = true,
                                                     onClick = { selectedFolderId = folder.id },
                                                     iconPackRevision = iconPackRevision
@@ -1432,7 +1432,7 @@ private fun AppTile(
     ) {
         Box(
             modifier = Modifier.size(
-                iconSizeDp.coerceIn(40, 96).dp
+                iconSizeDp.coerceIn(if (compact) 16 else 40, 96).dp
             ),
             contentAlignment = Alignment.Center
         ) {
