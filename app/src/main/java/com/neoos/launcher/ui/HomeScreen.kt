@@ -452,7 +452,6 @@ private fun HomeWorkspace(
     modifier: Modifier = Modifier
 ) {
     val accent = Color(settings.accentColor)
-    var showWorkspaceMenu by remember { mutableStateOf(false) }
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -558,15 +557,13 @@ private fun HomeWorkspace(
                 pageCount = settings.pageCount.coerceIn(1, 9)
             )
 
-            if (folders.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                HomeFoldersSection(
-                    folders = folders,
-                    apps = allApps,
-                    onFoldersChange = onFoldersChange,
-                    onLaunch = onLaunch
-                )
-            }
+            Spacer(Modifier.height(6.dp))
+            HomeFoldersSection(
+                folders = folders,
+                apps = allApps,
+                onFoldersChange = onFoldersChange,
+                onLaunch = onLaunch
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
@@ -612,23 +609,6 @@ private fun HomeWorkspace(
             }
         }
 
-        Box(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-        ) {
-            DropdownMenu(
-                expanded = showWorkspaceMenu,
-                onDismissRequest = { showWorkspaceMenu = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Настройки рабочего стола") },
-                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    onClick = {
-                        showWorkspaceMenu = false
-                        onOpenSettings()
-                    }
-                )
-            }
-        }
     }
 }
 
