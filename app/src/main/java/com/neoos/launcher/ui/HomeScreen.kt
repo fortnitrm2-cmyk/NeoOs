@@ -457,6 +457,8 @@ private fun HomeWorkspace(
     var appToMoveToFolder by remember { mutableStateOf<LauncherApp?>(null) }
     var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
     var dropTargetPackage by remember { mutableStateOf<String?>(null) }
+    var folderTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
+    var dropTargetFolderId by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = modifier
@@ -635,8 +637,33 @@ private fun HomeWorkspace(
                                         appTileBounds[candidate.packageName]?.contains(dragPoint) == true
                                 }?.packageName
                             }
+                            dropTargetFolderId = if (dragPoint == null) null else {
+                                folders.firstOrNull { folder ->
+                                    folderTileBounds[folder.id]?.contains(dragPoint) == true
+                                }?.id
+                            }
                         },
                         onDropTo = { dropPoint ->
+                            val targetFolder = folders.firstOrNull { folder ->
+                                folderTileBounds[folder.id]?.contains(dropPoint) == true
+                            }
+                            if (targetFolder != null) {
+                                onFoldersChange(
+                                    folders.map { folder ->
+                                        if (folder.id == targetFolder.id) {
+                                            folder.copy(
+                                                packageNames = (folder.packageNames + app.packageName).distinct()
+                                            )
+                                        } else {
+                                            folder.copy(
+                                                packageNames = folder.packageNames.filterNot {
+                                                    it == app.packageName
+                                                }
+                                            )
+                                        }
+                                    }.filter { it.packageNames.isNotEmpty() }
+                                )
+                            } else {
                             val target = desktopApps.firstOrNull { candidate ->
                                 candidate.packageName != app.packageName &&
                                     appTileBounds[candidate.packageName]?.contains(dropPoint) == true
@@ -693,6 +720,7 @@ private fun HomeWorkspace(
                                 }
                                 onFoldersChange(updatedFolders)
                             }
+                            }
                         },
                         onPositioned = { bounds ->
                             if (appTileBounds[app.packageName] != bounds) {
@@ -716,7 +744,13 @@ private fun HomeWorkspace(
                 apps = allApps,
                 onFoldersChange = onFoldersChange,
                 onLaunch = onLaunch,
-                glassEnabled = settings.liquidGlassEnabled
+                glassEnabled = settings.liquidGlassEnabled,
+                dropTargetFolderId = dropTargetFolderId,
+                onFolderBounds = { id, bounds ->
+                    if (folderTileBounds[id] != bounds) {
+                        folderTileBounds = folderTileBounds + (id to bounds)
+                    }
+                }
             )
 
             Row(
