@@ -10,11 +10,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.neoos.launcher.home.HomeSettingsViewModel
 import com.neoos.launcher.ui.HomeScreen
 import com.neoos.launcher.ui.theme.NeoOSTheme
+import com.neoos.launcher.widgets.HomeWidgetHost
 
 class MainActivity : ComponentActivity() {
 
+    lateinit var neoWidgetHost: HomeWidgetHost
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        neoWidgetHost = HomeWidgetHost(this)
 
         setContent {
             val settingsViewModel: HomeSettingsViewModel = viewModel()
@@ -36,5 +42,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        neoWidgetHost.startListening()
+    }
+
+    override fun onStop() {
+        neoWidgetHost.stopListening()
+        super.onStop()
     }
 }
