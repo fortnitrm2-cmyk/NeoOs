@@ -426,20 +426,26 @@ fun HomeFoldersSection(
 
                                     IconButton(
                                         onClick = {
-                                            save(
-                                                folders.map { current ->
-                                                    if (current.id == selectedFolder.id) {
-                                                        current.copy(
-                                                            packageNames =
-                                                                current.packageNames.filterNot {
-                                                                    it == app.packageName
-                                                                }
-                                                        )
-                                                    } else {
-                                                        current
-                                                    }
+                                            val updated = folders.map { current ->
+                                                if (current.id == selectedFolder.id) {
+                                                    current.copy(
+                                                        packageNames =
+                                                            current.packageNames.filterNot {
+                                                                it == app.packageName
+                                                            }
+                                                    )
+                                                } else {
+                                                    current
                                                 }
-                                            )
+                                            }
+                                            val remaining = updated.filterNot {
+                                                it.id == selectedFolder.id &&
+                                                    it.packageNames.isEmpty()
+                                            }
+                                            save(remaining)
+                                            if (remaining.none { it.id == selectedFolder.id }) {
+                                                selectedFolderId = null
+                                            }
                                         }
                                     ) {
                                         Icon(
@@ -518,6 +524,9 @@ fun HomeFoldersSection(
                                                         }
                                                 )
                                         }
+                                    }.filter { folder ->
+                                        folder.id == selectedFolder.id ||
+                                            folder.packageNames.isNotEmpty()
                                     }
                                     save(updated)
                                     showAddAppsDialog = false
