@@ -37,7 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,8 +106,7 @@ fun FirstRunSetupScreen(
                         0 -> SetupPage(
                             icon = { Icon(Icons.Default.Home, null, tint = Color(0xFF526B9B), modifier = Modifier.size(34.dp)) },
                             eyebrow = "NEOOS • НАСТРОЙКА",
-                            title = "Твой новый
-дом начинается здесь",
+                            title = "Твой новый\nдом начинается здесь",
                             description = "Подготовим главный экран, чтобы NeoOS стала удобной частью твоего Android. Настройки можно будет изменить в любой момент.",
                             detailTitle = "Знакомый Android. Новый характер.",
                             detail = "Чистый рабочий стол, быстрый поиск, виджеты и привычное управление."
