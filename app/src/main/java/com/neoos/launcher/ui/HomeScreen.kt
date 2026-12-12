@@ -17,7 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -1003,7 +1003,7 @@ private fun AppTile(
                 if (editMode) {
                     var dragX = 0f
                     var dragY = 0f
-                    detectDragGesturesAfterLongPress(
+                    detectDragGestures(
                         onDrag = { change, amount ->
                             change.consume()
                             dragX += amount.x
