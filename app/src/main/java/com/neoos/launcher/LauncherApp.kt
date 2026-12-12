@@ -1,57 +1,82 @@
 package com.neoos.launcher
 
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * A small immutable model for an app that can be launched from the home screen.
- */
 data class LauncherApp(
     val packageName: String,
     val activityName: String,
     val label: String
 )
 
-/**
- * Reads launchable activities through Android's public PackageManager API.
- *
- * The manifest declares a matching <queries> intent, avoiding broad package visibility.
- */
 class LauncherAppRepository(
     private val packageManager: PackageManager
 ) {
+
+    /**
+     * Загружает приложения, у которых есть Launcher Activity.
+     * Выполняет запрос к PackageManager на Dispatchers.IO.
+     */
     suspend fun loadApps(): List<LauncherApp> = withContext(Dispatchers.IO) {
-        val launcherIntent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
-            addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
         }
 
-        return packageManager.queryIntentActivities(launcherIntent, 0)
-            .mapNotNull { resolveInfo ->
-                val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
+        packageManager
+            .queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+            .mapNotNull { resolveInfo: ResolveInfo ->
+                val activityInfo = resolveInfo.activityInfo
+                    ?: return@mapNotNull null
+
+                val packageName = activityInfo.packageName
+                val activityName = activityInfo.name
+
+                val label = runCatching {
+                    resolveInfo.loadLabel(packageManager)
+                        ?.toString()
+                        ?.takeIf { it.isNotBlank() }
+                }.getOrNull() ?: packageName
+
                 LauncherApp(
-                    packageName = activityInfo.packageName,
-                    activityName = activityInfo.name,
-                    label = resolveInfo.loadLabel(packageManager)?.toString()
-                        ?.takeIf(String::isNotBlank)
-                        ?: activityInfo.packageName
+                    packageName = packageName,
+                    activityName = activityName,
+                    label = label
                 )
             }
             .distinctBy { it.packageName to it.activityName }
             .sortedBy { it.label.lowercase() }
     }
 
-    fun launch(app: LauncherApp, context: android.content.Context): Boolean {
-        val intent = packageManager.getLaunchIntentForPackage(app.packageName)
-            ?: android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
-                addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-                setClassName(app.packageName, app.activityName)
-            }
+    /**
+     * Запускает выбранную Activity приложения.
+     */
+    fun launch(
+        app: LauncherApp,
+        context: Context
+    ): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setClassName(app.packageName, app.activityName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 
         return runCatching {
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             true
-        }.getOrDefault(false)
+        }.getOrElse {
+            val fallbackIntent = packageManager
+                .getLaunchIntentForPackage(app.packageName)
+                ?: return false
+
+            runCatching {
+                fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(fallbackIntent)
+                true
+            }.getOrDefault(false)
+        }
     }
 }
