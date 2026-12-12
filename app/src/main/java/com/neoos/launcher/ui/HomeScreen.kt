@@ -1223,6 +1223,7 @@ private fun AppTile(
                         onDragCancel = {
                             isDragging = false
                             dragOffset = Offset.Zero
+                            onDragPosition(null)
                             dropPoint = Offset.Unspecified
                         }
                     )
