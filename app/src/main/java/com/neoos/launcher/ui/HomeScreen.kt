@@ -49,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -654,9 +655,9 @@ private fun HomeWorkspace(
                                 showHomeActions = false
                                 onOpenCustomization()
                             }
-                            HomeAction(Modifier.weight(1f), "Виджеты", "Настроить экран") {
+                            HomeAction(Modifier.weight(1f), "Приложения", "Открыть список") {
                                 showHomeActions = false
-                                onOpenSettings()
+                                onOpenDrawer()
                             }
                             HomeAction(Modifier.weight(1f), "Настройки", "Рабочий стол") {
                                 showHomeActions = false
