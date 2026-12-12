@@ -304,6 +304,9 @@ fun HomeScreen(
     val appsInsideFolders = remember(folders) {
         folders.flatMap { it.packageNames }.toSet()
     }
+    val pageFolders = remember(folders, currentPage) {
+        folders.filter { it.pageIndex == currentPage }
+    }
 
     val pageCount = settings.pageCount.coerceIn(1, 9)
     val currentPage = settings.currentPage.coerceIn(0, pageCount - 1)
@@ -649,13 +652,13 @@ private fun HomeWorkspace(
                                 }?.packageName
                             }
                             dropTargetFolderId = if (dragPoint == null) null else {
-                                folders.firstOrNull { folder ->
+                                pageFolders.firstOrNull { folder ->
                                     folderTileBounds[folder.id]?.contains(dragPoint) == true
                                 }?.id
                             }
                         },
                         onDropTo = { dropPoint ->
-                            val targetFolder = folders.firstOrNull { folder ->
+                            val targetFolder = pageFolders.firstOrNull { folder ->
                                 folderTileBounds[folder.id]?.contains(dropPoint) == true
                             }
                             if (targetFolder != null) {
@@ -702,7 +705,7 @@ private fun HomeWorkspace(
                 }
 
                 items(
-                    items = folders,
+                    items = pageFolders,
                     key = { "folder/${it.id}" },
                     span = { folder -> GridItemSpan(folder.widthCells.coerceIn(1, gridColumns)) }
                 ) { folder ->
