@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -64,9 +63,6 @@ fun HomeFoldersSection(
     var menuFolderId by remember {
         mutableStateOf<String?>(null)
     }
-    var showCreateDialog by remember {
-        mutableStateOf(false)
-    }
     var showRenameDialog by remember {
         mutableStateOf(false)
     }
@@ -94,43 +90,15 @@ fun HomeFoldersSection(
         onFoldersChange(updated)
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    if (folders.isNotEmpty()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "Папки",
                 color = Color.White.copy(alpha = 0.8f),
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.padding(bottom = 8.dp)
             )
-
-            IconButton(
-                onClick = {
-                    folderName = ""
-                    showCreateDialog = true
-                }
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "Создать папку",
-                    tint = Color.White
-                )
-            }
-        }
-
-        if (folders.isEmpty()) {
-            Text(
-                text = "Нажми +, чтобы создать папку",
-                color = Color.White.copy(alpha = 0.5f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        } else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -138,10 +106,7 @@ fun HomeFoldersSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 folders.forEach { folder ->
-                    val folderApps = apps.filter {
-                        it.packageName in folder.packageNames
-                    }
-
+                    val folderApps = apps.filter { it.packageName in folder.packageNames }
                     Column(
                         modifier = Modifier
                             .width((88 * folder.widthCells.coerceIn(1, 4)).dp)
@@ -158,12 +123,8 @@ fun HomeFoldersSection(
                                 ) else Modifier
                             )
                             .combinedClickable(
-                                onClick = {
-                                    selectedFolderId = folder.id
-                                },
-                                onLongClick = {
-                                    menuFolderId = folder.id
-                                }
+                                onClick = { selectedFolderId = folder.id },
+                                onLongClick = { menuFolderId = folder.id }
                             )
                             .padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -173,39 +134,28 @@ fun HomeFoldersSection(
                             Icons.Default.Folder,
                             contentDescription = null,
                             tint = FolderAccent,
-                            modifier = Modifier.size(
-                                (30 + folder.widthCells * 3).dp
-                            )
+                            modifier = Modifier.size((30 + folder.widthCells * 3).dp)
                         )
-
                         Spacer(Modifier.height(6.dp))
-
                         Text(
                             text = folder.name,
                             color = Color.White,
                             fontSize = 11.sp,
                             maxLines = 2
                         )
-
                         Text(
                             text = "${folderApps.size}",
                             color = Color.White.copy(alpha = 0.55f),
                             fontSize = 10.sp
                         )
                     }
-
                     DropdownMenu(
                         expanded = menuFolderId == folder.id,
-                        onDismissRequest = {
-                            menuFolderId = null
-                        }
+                        onDismissRequest = { menuFolderId = null }
                     ) {
                         DropdownMenuItem(
                             text = { Text("Открыть") },
-                            onClick = {
-                                menuFolderId = null
-                                selectedFolderId = folder.id
-                            }
+                            onClick = { menuFolderId = null; selectedFolderId = folder.id }
                         )
                         DropdownMenuItem(
                             text = { Text("Переименовать") },
@@ -230,54 +180,13 @@ fun HomeFoldersSection(
                             text = { Text("Удалить папку") },
                             onClick = {
                                 menuFolderId = null
-                                save(folders.filterNot {
-                                    it.id == folder.id
-                                })
+                                save(folders.filterNot { it.id == folder.id })
                             }
                         )
                     }
                 }
             }
         }
-    }
-
-    if (showCreateDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCreateDialog = false
-            },
-            title = { Text("Новая папка") },
-            text = {
-                OutlinedTextField(
-                    value = folderName,
-                    onValueChange = { folderName = it },
-                    singleLine = true,
-                    label = { Text("Название папки") }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val name = folderName.trim()
-                        if (name.isNotEmpty()) {
-                            save(
-                                folders + HomeFolder(name = name)
-                            )
-                        }
-                        showCreateDialog = false
-                    }
-                ) {
-                    Text("Создать")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showCreateDialog = false }
-                ) {
-                    Text("Отмена")
-                }
-            }
-        )
     }
 
     if (showRenameDialog && selectedFolder != null) {
