@@ -1251,7 +1251,7 @@ private fun AppTile(
             }
             .clip(RoundedCornerShape(18.dp))
             .then(
-                if (editMode && isDropTarget) {
+                if (isDropTarget) {
                     Modifier.border(
                         BorderStroke(2.dp, Color(0xFF9CCBFF)),
                         RoundedCornerShape(18.dp)
@@ -1262,7 +1262,6 @@ private fun AppTile(
                 detectDragGesturesAfterLongPress(
                     onDragStart = { start ->
                         isDragging = true
-                        onEnterEditMode()
                         dragOffset = Offset.Zero
                         dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
                         onDragPosition(dropPoint.takeIf { it.isSpecified })
