@@ -17,7 +17,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -454,7 +453,6 @@ private fun HomeWorkspace(
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
     var showHomeActions by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
-    var appToMoveToFolder by remember { mutableStateOf<LauncherApp?>(null) }
     var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
     var dropTargetPackage by remember { mutableStateOf<String?>(null) }
     var folderTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
@@ -727,7 +725,6 @@ private fun HomeWorkspace(
                                 appTileBounds = appTileBounds + (app.packageName to bounds)
                             }
                         },
-                        onAddToFolder = { appToMoveToFolder = app }
                     )
                 }
             }
@@ -802,78 +799,6 @@ private fun HomeWorkspace(
                     }
                 }
             }
-        }
-
-        appToMoveToFolder?.let { selectedApp ->
-            AlertDialog(
-                onDismissRequest = { appToMoveToFolder = null },
-                title = { Text("Добавить в папку") },
-                text = {
-                    Column {
-                        if (folders.isEmpty()) {
-                            Text("Папок пока нет. Создай новую, чтобы сгруппировать приложения.")
-                        } else {
-                            folders.forEach { folder ->
-                                TextButton(
-                                    onClick = {
-                                        val updated = folders.map { current ->
-                                            val withoutApp = current.packageNames.filterNot {
-                                                it == selectedApp.packageName
-                                            }
-                                            if (current.id == folder.id) {
-                                                current.copy(
-                                                    packageNames = (withoutApp + selectedApp.packageName).distinct()
-                                                )
-                                            } else {
-                                                current.copy(packageNames = withoutApp)
-                                            }
-                                        }
-                                        onFoldersChange(
-                                            updated.filter { current ->
-                                                current.id == folder.id ||
-                                                    current.packageNames.isNotEmpty()
-                                            }
-                                        )
-                                        appToMoveToFolder = null
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(folder.name)
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val cleaned = folders.map { folder ->
-                                folder.copy(
-                                    packageNames = folder.packageNames.filterNot {
-                                        it == selectedApp.packageName
-                                    }
-                                )
-                            }.filter { folder ->
-                                folder.packageNames.isNotEmpty()
-                            }
-                            onFoldersChange(
-                                cleaned + HomeFolder(
-                                    name = selectedApp.label,
-                                    packageNames = listOf(selectedApp.packageName)
-                                )
-                            )
-                            appToMoveToFolder = null
-                        }
-                    ) {
-                        Text("Создать папку")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { appToMoveToFolder = null }) {
-                        Text("Отмена")
-                    }
-                }
-            )
         }
 
         if (showHomeActions) {
@@ -1191,19 +1116,14 @@ private fun AppTile(
     onClick: () -> Unit,
     iconPackRevision: Int = 0,
     editMode: Boolean = false,
-    onEnterEditMode: () -> Unit = {},
     onDropTo: (Offset) -> Unit = {},
     onDragPosition: (Offset?) -> Unit = {},
     isDropTarget: Boolean = false,
     onPositioned: (Rect) -> Unit = {},
-    onAddToFolder: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val iconPackRepository = remember(context) { IconPackRepository(context) }
     val activeIconPack = iconPackRepository.activePackLabel()
-    var showAppMenu by remember {
-        mutableStateOf(false)
-    }
 
     val icon by produceState<ImageBitmap?>(
         initialValue = null,
@@ -1287,12 +1207,7 @@ private fun AppTile(
                     }
                 )
             }
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    if (!editMode) showAppMenu = true
-                }
-            )
+            .clickable(onClick = onClick)
             .padding(
                 horizontal = 2.dp,
                 vertical = 4.dp
@@ -1349,54 +1264,5 @@ private fun AppTile(
         }
     }
 
-    DropdownMenu(
-        expanded = showAppMenu,
-        onDismissRequest = {
-            showAppMenu = false
-        }
-    ) {
-        DropdownMenuItem(
-            text = { Text("Изменить рабочий стол") },
-            onClick = {
-                showAppMenu = false
-                onEnterEditMode()
-            }
-        )
 
-        if (onAddToFolder != null) {
-            DropdownMenuItem(
-                text = { Text("Добавить в папку") },
-                onClick = {
-                    showAppMenu = false
-                    onAddToFolder.invoke()
-                }
-            )
-        }
-
-        DropdownMenuItem(
-            text = { Text("Открыть") },
-            onClick = {
-                showAppMenu = false
-                onClick()
-            }
-        )
-
-        DropdownMenuItem(
-            text = {
-                Text("Сведения о приложении")
-            },
-            onClick = {
-                showAppMenu = false
-
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${app.packageName}")
-                        )
-                    )
-                }
-            }
-        )
-    }
 }
