@@ -15,6 +15,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -356,22 +358,14 @@ fun HomeScreen(
             onReorderApps = { app, direction ->
                 val currentIndex = savedAppOrder.indexOf(app.packageName)
                 if (currentIndex >= 0) {
-                    val targetPackage = savedAppOrder.getOrNull(currentIndex + direction)
-                    val alreadyInFolder = folders.flatMap { it.packageNames }.toSet()
-                    if (kotlin.math.abs(direction) == 1 &&
-                        targetPackage != null &&
-                        targetPackage !in alreadyInFolder &&
-                        app.packageName !in alreadyInFolder
-                    ) {
-                        val updatedFolders = folders + HomeFolder(
-                            name = "Папка",
-                            packageNames = listOf(app.packageName, targetPackage)
-                        )
-                        folders = updatedFolders
-                        folderRepository.saveFolders(updatedFolders)
-                    } else {
-                        savedAppOrder = appOrderRepository.move(savedAppOrder, currentIndex, currentIndex + direction)
-                    }
+                    // A directional swipe is only a reorder gesture. Folder creation must
+                    // happen through an explicit target/drop interaction, never by accident.
+                    savedAppOrder = appOrderRepository.move(
+                        savedAppOrder,
+                        currentIndex,
+                        currentIndex + direction
+                    )
+                    appOrderRepository.save(savedAppOrder)
                 }
             },
             onLaunch = { app ->
@@ -563,8 +557,15 @@ private fun HomeWorkspace(
                 onClick = onOpenDrawer,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(28.dp),
-                color = Color.White.copy(alpha = 0.88f),
-                shadowElevation = 2.dp
+                color = if (settings.liquidGlassEnabled) {
+                    Color.White.copy(alpha = 0.62f)
+                } else {
+                    Color.White.copy(alpha = 0.94f)
+                },
+                border = if (settings.liquidGlassEnabled) {
+                    BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
+                } else null,
+                shadowElevation = if (settings.liquidGlassEnabled) 5.dp else 2.dp
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
@@ -638,9 +639,16 @@ private fun HomeWorkspace(
             if (settings.dockEnabled && dockApps.isNotEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    color = Color.White.copy(alpha = 0.76f),
+                    color = if (settings.liquidGlassEnabled) {
+                        Color.White.copy(alpha = 0.58f)
+                    } else {
+                        Color.White.copy(alpha = 0.92f)
+                    },
                     shape = RoundedCornerShape(30.dp),
-                    shadowElevation = 3.dp
+                    border = if (settings.liquidGlassEnabled) {
+                        BorderStroke(1.dp, Color.White.copy(alpha = 0.46f))
+                    } else null,
+                    shadowElevation = if (settings.liquidGlassEnabled) 7.dp else 2.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
