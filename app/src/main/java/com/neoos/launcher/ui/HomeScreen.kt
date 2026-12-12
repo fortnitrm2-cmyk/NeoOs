@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -44,7 +45,10 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -455,6 +459,10 @@ private fun HomeWorkspace(
     var dropTargetPackage by remember { mutableStateOf<String?>(null) }
     var folderTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
     var dropTargetFolderId by remember { mutableStateOf<String?>(null) }
+    var selectedFolderId by remember { mutableStateOf<String?>(null) }
+    var folderMenuId by remember { mutableStateOf<String?>(null) }
+    var renameFolderId by remember { mutableStateOf<String?>(null) }
+    var folderName by remember { mutableStateOf("") }
 
     Box(
         modifier = modifier
@@ -724,6 +732,93 @@ private fun HomeWorkspace(
                         },
                     )
                 }
+
+                items(
+                    items = folders,
+                    key = { "folder/${it.id}" }
+                ) { folder ->
+                    val folderApps = allApps.filter { it.packageName in folder.packageNames }
+                    Column(
+                        modifier = Modifier
+                            .onGloballyPositioned { coordinates ->
+                                val bounds = coordinates.boundsInRoot()
+                                if (folderTileBounds[folder.id] != bounds) {
+                                    folderTileBounds = folderTileBounds + (folder.id to bounds)
+                                }
+                            }
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (dropTargetFolderId == folder.id) {
+                                    Color(0xFF9CCBFF).copy(alpha = 0.26f)
+                                } else Color.Transparent
+                            )
+                            .combinedClickable(
+                                onClick = { selectedFolderId = folder.id },
+                                onLongClick = { folderMenuId = folder.id }
+                            )
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier.size(settings.iconSizeDp.coerceIn(40, 96).dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = Color(0xFFD6CBFF),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Text(
+                                text = folderApps.size.toString(),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF514A78))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = folder.name,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = folderMenuId == folder.id,
+                        onDismissRequest = { folderMenuId = null }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Открыть") },
+                            onClick = {
+                                folderMenuId = null
+                                selectedFolderId = folder.id
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Переименовать") },
+                            onClick = {
+                                folderMenuId = null
+                                folderName = folder.name
+                                renameFolderId = folder.id
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Удалить папку") },
+                            onClick = {
+                                folderMenuId = null
+                                onFoldersChange(folders.filterNot { it.id == folder.id })
+                            }
+                        )
+                    }
+                }
             }
 
             HomeWidgetsSection(
@@ -733,19 +828,7 @@ private fun HomeWorkspace(
             )
 
             Spacer(Modifier.height(6.dp))
-            HomeFoldersSection(
-                folders = folders,
-                apps = allApps,
-                onFoldersChange = onFoldersChange,
-                onLaunch = onLaunch,
-                glassEnabled = settings.liquidGlassEnabled,
-                dropTargetFolderId = dropTargetFolderId,
-                onFolderBounds = { id, bounds ->
-                    if (folderTileBounds[id] != bounds) {
-                        folderTileBounds = folderTileBounds + (id to bounds)
-                    }
-                }
-            )
+
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
@@ -763,6 +846,98 @@ private fun HomeWorkspace(
                             .clickable { onPageChange(index) }
                     )
                 }
+            }
+
+            val selectedFolder = folders.firstOrNull { it.id == selectedFolderId }
+            if (selectedFolder != null) {
+                val folderApps = allApps.filter { it.packageName in selectedFolder.packageNames }
+                AlertDialog(
+                    onDismissRequest = { selectedFolderId = null },
+                    title = { Text(selectedFolder.name) },
+                    text = {
+                        if (folderApps.isEmpty()) {
+                            Text("Папка пока пуста")
+                        } else {
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.heightIn(max = 340.dp)
+                            ) {
+                                items(folderApps, key = { it.packageName }) { app ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                selectedFolderId = null
+                                                onLaunch(app)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(app.label)
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                onFoldersChange(
+                                                    folders.map { folder ->
+                                                        if (folder.id == selectedFolder.id) {
+                                                            folder.copy(
+                                                                packageNames = folder.packageNames.filterNot {
+                                                                    it == app.packageName
+                                                                }
+                                                            )
+                                                        } else folder
+                                                    }.filter { it.packageNames.isNotEmpty() }
+                                                )
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = "Убрать из папки")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { selectedFolderId = null }) {
+                            Text("Закрыть")
+                        }
+                    }
+                )
+            }
+
+            val folderToRename = folders.firstOrNull { it.id == renameFolderId }
+            if (folderToRename != null) {
+                AlertDialog(
+                    onDismissRequest = { renameFolderId = null },
+                    title = { Text("Переименовать папку") },
+                    text = {
+                        OutlinedTextField(
+                            value = folderName,
+                            onValueChange = { folderName = it },
+                            singleLine = true,
+                            label = { Text("Название") }
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val name = folderName.trim()
+                                if (name.isNotEmpty()) {
+                                    onFoldersChange(
+                                        folders.map { folder ->
+                                            if (folder.id == folderToRename.id) folder.copy(name = name)
+                                            else folder
+                                        }
+                                    )
+                                }
+                                renameFolderId = null
+                            }
+                        ) { Text("Сохранить") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { renameFolderId = null }) { Text("Отмена") }
+                    }
+                )
             }
 
             if (settings.dockEnabled && dockApps.isNotEmpty()) {
