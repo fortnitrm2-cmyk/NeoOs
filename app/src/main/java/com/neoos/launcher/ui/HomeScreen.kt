@@ -356,7 +356,18 @@ fun HomeScreen(
             onReorderApps = { app, direction ->
                 val currentIndex = savedAppOrder.indexOf(app.packageName)
                 if (currentIndex >= 0) {
-                    savedAppOrder = appOrderRepository.move(savedAppOrder, currentIndex, currentIndex + direction)
+                    val targetPackage = savedAppOrder.getOrNull(currentIndex + direction)
+                    val alreadyInFolder = folders.flatMap { it.packageNames }.toSet()
+                    if (targetPackage != null && targetPackage !in alreadyInFolder && app.packageName !in alreadyInFolder) {
+                        val updatedFolders = folders + HomeFolder(
+                            name = "Папка",
+                            packageNames = listOf(app.packageName, targetPackage)
+                        )
+                        folders = updatedFolders
+                        folderRepository.saveFolders(updatedFolders)
+                    } else {
+                        savedAppOrder = appOrderRepository.move(savedAppOrder, currentIndex, currentIndex + direction)
+                    }
                 }
             },
             onLaunch = { app ->
@@ -582,6 +593,7 @@ private fun HomeWorkspace(
                         onClick = { if (!editMode) onLaunch(app) },
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
+                        gridColumns = gridColumns,
                         onEnterEditMode = { editMode = true; showHomeActions = true },
                         onReorder = { direction -> onReorderApps(app, direction) }
                     )
@@ -953,6 +965,7 @@ private fun AppTile(
     onClick: () -> Unit,
     iconPackRevision: Int = 0,
     editMode: Boolean = false,
+    gridColumns: Int = 4,
     onEnterEditMode: () -> Unit = {},
     onReorder: (Int) -> Unit = {}
 ) {
@@ -1013,8 +1026,8 @@ private fun AppTile(
                             val direction = when {
                                 kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX > 35f -> 1
                                 kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX < -35f -> -1
-                                dragY > 35f -> 1
-                                dragY < -35f -> -1
+                                dragY > 35f -> gridColumns
+                                dragY < -35f -> -gridColumns
                                 else -> 0
                             }
                             if (direction != 0) onReorder(direction)
