@@ -1,6 +1,8 @@
 package com.neoos.launcher.ui
 
 import android.app.WallpaperManager
+import android.app.role.RoleManager
+import android.os.Build
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -44,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.neoos.launcher.LauncherApp
 import com.neoos.launcher.LauncherAppRepository
+import com.neoos.launcher.SettingsActivity
 import com.neoos.launcher.home.HomeFolder
 import com.neoos.launcher.home.HomeFolderRepository
 import com.neoos.launcher.home.HomeSettings
@@ -93,6 +97,31 @@ fun HomeScreen(
 ) {
     val settings by settingsViewModel.settings
     val context = LocalContext.current
+    val roleManager = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java)
+        } else {
+            null
+        }
+    }
+    var isDefaultLauncher by remember { mutableStateOf(false) }
+    val roleRequestLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        isDefaultLauncher = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+        } else {
+            false
+        }
+    }
+
+    LaunchedEffect(roleManager) {
+        isDefaultLauncher = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+        } else {
+            false
+        }
+    }
     val folderRepository = remember(context) { HomeFolderRepository(context) }
     val iconPackRepository = remember(context) { IconPackRepository(context) }
     val scope = rememberCoroutineScope()
@@ -109,6 +138,34 @@ fun HomeScreen(
     var showAppDrawer by rememberSaveable { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+
+    if (!settings.setupCompleted) {
+        FirstRunSetupScreen(
+            isDefaultLauncher = isDefaultLauncher,
+            onOpenSettings = {
+                context.startActivity(Intent(context, SettingsActivity::class.java))
+            },
+            onChooseDefaultLauncher = {
+                val request = if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
+                ) {
+                    roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                } else {
+                    Intent(Settings.ACTION_HOME_SETTINGS)
+                }
+                runCatching {
+                    roleRequestLauncher.launch(request)
+                }
+            },
+            onComplete = {
+                settingsViewModel.updateSettings {
+                    it.copy(setupCompleted = true)
+                }
+            }
+        )
+        return
+    }
 
     val wallpaperPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -267,7 +324,9 @@ fun HomeScreen(
                 folderRepository.saveFolders(updated)
             },
             dockApps = dockApps,
-            onOpenSettings = { showCustomization = true },
+            onOpenSettings = {
+                context.startActivity(Intent(context, SettingsActivity::class.java))
+            },
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
