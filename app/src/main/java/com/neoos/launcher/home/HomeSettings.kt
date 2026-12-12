@@ -10,6 +10,7 @@ data class HomeSettings(
     val wallpaperUri: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentColor: Long = 0xFFB9AEFF,
+    val liquidGlassEnabled: Boolean = true,
 
     val gridColumns: Int = 4,
     val gridRows: Int = 5,
