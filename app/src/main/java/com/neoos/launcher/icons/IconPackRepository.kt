@@ -136,6 +136,11 @@ class IconPackRepository(context: Context) {
         }
     }
 
+    fun importArchiveFile(archive: File): Result<Int> = runCatching {
+        require(archive.isFile) { "Файл темы не найден" }
+        importArchive(archive)
+    }
+
     private fun importArchive(archive: File): Int {
         val mappings = LinkedHashMap<String, String>()
         val destination = File(iconDirectory, "imported").apply {
