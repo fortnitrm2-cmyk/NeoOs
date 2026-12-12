@@ -2,6 +2,8 @@
 package com.neoos.launcher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +55,8 @@ fun HomeFoldersSection(
     folders: List<HomeFolder>,
     apps: List<LauncherApp>,
     onFoldersChange: (List<HomeFolder>) -> Unit,
-    onLaunch: (LauncherApp) -> Unit
+    onLaunch: (LauncherApp) -> Unit,
+    glassEnabled: Boolean = true
 ) {
     var selectedFolderId by rememberSaveable {
         mutableStateOf<String?>(null)
@@ -144,7 +147,16 @@ fun HomeFoldersSection(
                             .width((88 * folder.widthCells.coerceIn(1, 4)).dp)
                             .height((104 * folder.heightCells.coerceIn(1, 4)).dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(FolderTileBackground)
+                            .background(
+                                if (glassEnabled) Color.White.copy(alpha = 0.18f)
+                                else FolderTileBackground
+                            )
+                            .then(
+                                if (glassEnabled) Modifier.border(
+                                    BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                                    RoundedCornerShape(20.dp)
+                                ) else Modifier
+                            )
                             .combinedClickable(
                                 onClick = {
                                     selectedFolderId = folder.id
