@@ -47,12 +47,14 @@ class HomeFolderRepository(context: Context) {
 
                     add(
                         HomeFolder(
-                            id = item.optString("id"),
+                            id = item.optString("id")
+                                .takeIf { it.isNotBlank() }
+                                ?: UUID.randomUUID().toString(),
                             name = item.optString(
                                 "name",
                                 "Новая папка"
-                            ),
-                            packageNames = packageNames,
+                            ).ifBlank { "Новая папка" },
+                            packageNames = packageNames.distinct(),
                             widthCells = item.optInt(
                                 "width",
                                 1
