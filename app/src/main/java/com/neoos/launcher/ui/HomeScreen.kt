@@ -670,62 +670,22 @@ private fun HomeWorkspace(
                                     }.filter { it.packageNames.isNotEmpty() }
                                 )
                             } else {
-                            val target = desktopApps.firstOrNull { candidate ->
-                                candidate.packageName != app.packageName &&
-                                    appTileBounds[candidate.packageName]?.contains(dropPoint) == true
-                            }
-                            if (target != null) {
-                                val sourceFolder = folders.firstOrNull {
-                                    app.packageName in it.packageNames
+                                val target = desktopApps.firstOrNull { candidate ->
+                                    candidate.packageName != app.packageName &&
+                                        appTileBounds[candidate.packageName]?.contains(dropPoint) == true
                                 }
-                                val targetFolder = folders.firstOrNull {
-                                    target.packageName in it.packageNames
+                                if (target != null) {
+                                    if (editMode) {
+                                        onReorderApps(app, target)
+                                    } else {
+                                        onFoldersChange(
+                                            folders + HomeFolder(
+                                                name = target.label,
+                                                packageNames = listOf(target.packageName, app.packageName)
+                                            )
+                                        )
+                                    }
                                 }
-                                val updatedFolders = when {
-                                    sourceFolder != null && targetFolder != null &&
-                                        sourceFolder.id != targetFolder.id -> {
-                                        folders.filterNot { it.id == sourceFolder.id }.map { folder ->
-                                            if (folder.id == targetFolder.id) {
-                                                folder.copy(
-                                                    packageNames = (folder.packageNames +
-                                                        sourceFolder.packageNames).distinct()
-                                                )
-                                            } else folder
-                                        }
-                                    }
-                                    targetFolder != null -> {
-                                        folders.map { folder ->
-                                            if (folder.id == targetFolder.id) {
-                                                folder.copy(
-                                                    packageNames = (folder.packageNames +
-                                                        app.packageName).distinct()
-                                                )
-                                            } else {
-                                                folder.copy(
-                                                    packageNames = folder.packageNames.filterNot {
-                                                        it == app.packageName
-                                                    }
-                                                )
-                                            }
-                                        }.filter { it.packageNames.isNotEmpty() }
-                                    }
-                                    sourceFolder != null -> {
-                                        folders.map { folder ->
-                                            if (folder.id == sourceFolder.id) {
-                                                folder.copy(
-                                                    packageNames = (folder.packageNames +
-                                                        target.packageName).distinct()
-                                                )
-                                            } else folder
-                                        }
-                                    }
-                                    else -> folders + HomeFolder(
-                                        name = target.label,
-                                        packageNames = listOf(target.packageName, app.packageName)
-                                    )
-                                }
-                                onFoldersChange(updatedFolders)
-                            }
                             }
                         },
                         onPositioned = { bounds ->
