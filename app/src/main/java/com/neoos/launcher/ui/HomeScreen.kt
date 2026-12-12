@@ -358,7 +358,11 @@ fun HomeScreen(
                 if (currentIndex >= 0) {
                     val targetPackage = savedAppOrder.getOrNull(currentIndex + direction)
                     val alreadyInFolder = folders.flatMap { it.packageNames }.toSet()
-                    if (targetPackage != null && targetPackage !in alreadyInFolder && app.packageName !in alreadyInFolder) {
+                    if (kotlin.math.abs(direction) == 1 &&
+                        targetPackage != null &&
+                        targetPackage !in alreadyInFolder &&
+                        app.packageName !in alreadyInFolder
+                    ) {
                         val updatedFolders = folders + HomeFolder(
                             name = "Папка",
                             packageNames = listOf(app.packageName, targetPackage)
