@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -40,7 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.neoos.launcher.MainActivity
 import com.neoos.launcher.widgets.HomeWidgetHost
+import com.neoos.launcher.widgets.HomeWidgetPlacement
 
 private tailrec fun Context.findActivity(): Activity? {
     return when (this) {
@@ -54,12 +58,28 @@ private tailrec fun Context.findActivity(): Activity? {
 fun HomeWidgetsSection() {
     val context = LocalContext.current
     val activity = context.findActivity() ?: return
+
     val widgetHost = remember(activity) {
-        (activity as? com.neoos.launcher.MainActivity)?.neoWidgetHost
+        (activity as? MainActivity)?.neoWidgetHost
     } ?: return
 
     var widgetIds by remember(widgetHost) {
         mutableStateOf(widgetHost.loadWidgetIds())
+    }
+
+    var placements by remember(widgetHost) {
+        mutableStateOf(widgetHost.loadWidgetPlacements())
+    }
+
+    var currentPage by remember(widgetHost) {
+        mutableStateOf(
+            widgetHost.loadCurrentPage()
+                .coerceAtMost(widgetHost.loadPageCount() - 1)
+        )
+    }
+
+    var pageCount by remember(widgetHost) {
+        mutableStateOf(widgetHost.loadPageCount())
     }
 
     var pendingWidgetId by remember {
@@ -68,6 +88,16 @@ fun HomeWidgetsSection() {
 
     var showWidgetPickerError by remember {
         mutableStateOf(false)
+    }
+
+    fun refreshWidgets() {
+        widgetIds = widgetHost.loadWidgetIds()
+        placements = widgetHost.loadWidgetPlacements()
+    }
+
+    fun updatePlacement(placement: HomeWidgetPlacement) {
+        widgetHost.updateWidgetPlacement(placement)
+        placements = widgetHost.loadWidgetPlacements()
     }
 
     val configureLauncher = rememberLauncherForActivityResult(
@@ -79,9 +109,10 @@ fun HomeWidgetsSection() {
         if (id != null) {
             if (result.resultCode == Activity.RESULT_OK) {
                 widgetHost.addWidgetId(id)
-                widgetIds = widgetHost.loadWidgetIds()
+                refreshWidgets()
             } else {
                 widgetHost.removeWidgetId(id)
+                refreshWidgets()
             }
         }
     }
@@ -94,6 +125,7 @@ fun HomeWidgetsSection() {
         if (result.resultCode != Activity.RESULT_OK || id == null) {
             if (id != null) {
                 widgetHost.removeWidgetId(id)
+                refreshWidgets()
             }
             pendingWidgetId = null
             return@rememberLauncherForActivityResult
@@ -103,6 +135,7 @@ fun HomeWidgetsSection() {
 
         if (providerInfo == null) {
             widgetHost.removeWidgetId(id)
+            refreshWidgets()
             pendingWidgetId = null
             showWidgetPickerError = true
             return@rememberLauncherForActivityResult
@@ -118,16 +151,13 @@ fun HomeWidgetsSection() {
                     providerInfo.provider.packageName,
                     configureClass.className
                 )
-                putExtra(
-                    AppWidgetManager.EXTRA_APPWIDGET_ID,
-                    id
-                )
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             }
 
             configureLauncher.launch(configureIntent)
         } else {
             widgetHost.addWidgetId(id)
-            widgetIds = widgetHost.loadWidgetIds()
+            refreshWidgets()
             pendingWidgetId = null
         }
     }
@@ -139,24 +169,24 @@ fun HomeWidgetsSection() {
         val pickerIntent = Intent(
             AppWidgetManager.ACTION_APPWIDGET_PICK
         ).apply {
-            putExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                id
-            )
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         }
 
         runCatching {
             pickerLauncher.launch(pickerIntent)
         }.onFailure {
             widgetHost.removeWidgetId(id)
+            refreshWidgets()
             pendingWidgetId = null
             showWidgetPickerError = true
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val visibleWidgets = placements
+        .filter { it.page == currentPage && it.appWidgetId in widgetIds }
+        .sortedWith(compareBy<HomeWidgetPlacement> { it.row }.thenBy { it.column })
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -168,20 +198,96 @@ fun HomeWidgetsSection() {
                 modifier = Modifier.weight(1f)
             )
 
-            Button(
-                onClick = { openWidgetPicker() }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null
-                )
+            Button(onClick = { openWidgetPicker() }) {
+                Icon(Icons.Default.Add, contentDescription = null)
                 Text("Добавить")
             }
         }
 
-        if (widgetIds.isEmpty()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            IconButton(
+                enabled = currentPage > 0,
+                onClick = {
+                    currentPage--
+                    widgetHost.saveCurrentPage(currentPage)
+                }
+            ) {
+                Icon(
+                    Icons.Default.KeyboardArrowLeft,
+                    contentDescription = "Предыдущая страница",
+                    tint = Color.White
+                )
+            }
+
             Text(
-                text = "Здесь будут виджеты установленных приложений.",
+                text = "Страница ${currentPage + 1} из $pageCount",
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            IconButton(
+                enabled = currentPage < pageCount - 1,
+                onClick = {
+                    currentPage++
+                    widgetHost.saveCurrentPage(currentPage)
+                }
+            ) {
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = "Следующая страница",
+                    tint = Color.White
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            TextButton(
+                enabled = pageCount < 9,
+                onClick = {
+                    pageCount = (pageCount + 1).coerceAtMost(9)
+                    widgetHost.savePageCount(pageCount)
+                }
+            ) {
+                Text("＋ Добавить страницу")
+            }
+
+            TextButton(
+                enabled = pageCount > 1,
+                onClick = {
+                    val newCount = pageCount - 1
+                    pageCount = newCount
+                    currentPage = currentPage.coerceAtMost(newCount - 1)
+
+                    val moved = placements.map { placement ->
+                        if (placement.page >= newCount) {
+                            placement.copy(page = newCount - 1)
+                        } else {
+                            placement
+                        }
+                    }
+
+                    widgetHost.savePageCount(newCount)
+                    widgetHost.saveCurrentPage(currentPage)
+                    widgetHost.saveWidgetPlacements(moved)
+                    placements = moved
+                }
+            ) {
+                Text("Удалить последнюю")
+            }
+        }
+
+        if (visibleWidgets.isEmpty()) {
+            Text(
+                text = "На этой странице пока нет виджетов.",
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(vertical = 10.dp)
@@ -190,27 +296,23 @@ fun HomeWidgetsSection() {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                    .heightIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
-                    items = widgetIds,
-                    key = { it }
-                ) { id ->
-                    val providerInfo =
-                        widgetHost.manager.getAppWidgetInfo(id)
+                    items = visibleWidgets,
+                    key = { it.appWidgetId }
+                ) { placement ->
+                    val id = placement.appWidgetId
+                    val providerInfo = widgetHost.manager.getAppWidgetInfo(id)
 
                     if (providerInfo != null) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             color = Color.White.copy(alpha = 0.07f),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                                20.dp
-                            )
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp)
-                            ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -225,26 +327,23 @@ fun HomeWidgetsSection() {
                                     IconButton(
                                         onClick = {
                                             widgetHost.removeWidgetId(id)
-                                            widgetIds =
-                                                widgetHost.loadWidgetIds()
+                                            refreshWidgets()
                                         }
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Close,
+                                            Icons.Default.Close,
                                             contentDescription = "Удалить виджет",
                                             tint = Color.White
                                         )
                                     }
                                 }
 
-                                Spacer(Modifier.height(6.dp))
-
                                 AndroidView(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(
-                                            min = 100.dp,
-                                            max = 360.dp
+                                            min = (80 + placement.spanY * 55).dp,
+                                            max = (120 + placement.spanY * 75).dp
                                         ),
                                     factory = { viewContext ->
                                         widgetHost.host.createView(
@@ -254,12 +353,100 @@ fun HomeWidgetsSection() {
                                         )
                                     },
                                     update = { view ->
-                                        view.setAppWidget(
-                                            id,
-                                            providerInfo
-                                        )
+                                        view.setAppWidget(id, providerInfo)
                                     }
                                 )
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Text(
+                                    text = "Размер: ${placement.spanX} × ${placement.spanY}",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 12.sp
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        enabled = placement.spanX > 1,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(spanX = placement.spanX - 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("− ширина")
+                                    }
+
+                                    TextButton(
+                                        enabled = placement.spanX < 8,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(spanX = placement.spanX + 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("+ ширина")
+                                    }
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        enabled = placement.spanY > 1,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(spanY = placement.spanY - 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("− высота")
+                                    }
+
+                                    TextButton(
+                                        enabled = placement.spanY < 10,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(spanY = placement.spanY + 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("+ высота")
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    TextButton(
+                                        enabled = currentPage > 0,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(page = currentPage - 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("← На предыдущую")
+                                    }
+
+                                    TextButton(
+                                        enabled = currentPage < pageCount - 1,
+                                        onClick = {
+                                            updatePlacement(
+                                                placement.copy(page = currentPage + 1)
+                                            )
+                                        }
+                                    ) {
+                                        Text("На следующую →")
+                                    }
+                                }
                             }
                         }
                     }
@@ -270,12 +457,8 @@ fun HomeWidgetsSection() {
 
     if (showWidgetPickerError) {
         AlertDialog(
-            onDismissRequest = {
-                showWidgetPickerError = false
-            },
-            title = {
-                Text("Не удалось открыть виджеты")
-            },
+            onDismissRequest = { showWidgetPickerError = false },
+            title = { Text("Не удалось открыть виджеты") },
             text = {
                 Text(
                     "Системный каталог виджетов недоступен " +
@@ -284,9 +467,7 @@ fun HomeWidgetsSection() {
             },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        showWidgetPickerError = false
-                    }
+                    onClick = { showWidgetPickerError = false }
                 ) {
                     Text("Понятно")
                 }
