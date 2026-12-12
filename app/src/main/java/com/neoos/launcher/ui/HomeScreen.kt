@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,11 +73,13 @@ import com.neoos.launcher.home.HomeFolder
 import com.neoos.launcher.home.HomeFolderRepository
 import com.neoos.launcher.home.HomeSettings
 import com.neoos.launcher.home.HomeSettingsViewModel
+import com.neoos.launcher.icons.IconPackRepository
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val NeoBackground = Color(0xFF101116)
@@ -90,6 +93,12 @@ fun HomeScreen(
     val settings by settingsViewModel.settings
     val context = LocalContext.current
     val folderRepository = remember(context) { HomeFolderRepository(context) }
+    val iconPackRepository = remember(context) { IconPackRepository(context) }
+    val scope = rememberCoroutineScope()
+    var iconPackRevision by remember { mutableStateOf(0) }
+    var iconPackStatus by remember { mutableStateOf<String?>(null) }
+    val installedIconPacks = remember(iconPackRevision) { iconPackRepository.installedPacks() }
+    val activeIconPackLabel = remember(iconPackRevision) { iconPackRepository.activePackLabel() }
 
     var folders by remember(folderRepository) {
         mutableStateOf(folderRepository.loadFolders())
@@ -135,6 +144,48 @@ fun HomeScreen(
             },
             onClearWallpaper = {
                 settingsViewModel.updateSettings { it.copy(wallpaperUri = null) }
+            },
+            installedIconPacks = installedIconPacks,
+            activeIconPackLabel = activeIconPackLabel,
+            iconPackStatus = iconPackStatus,
+            onSelectInstalledIconPack = { packageName ->
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        iconPackRepository.activateInstalledPack(packageName)
+                    }
+                    iconPackStatus = result.fold(
+                        { "Подключено иконок: $it" },
+                        { "Не удалось открыть набор: ${it.message ?: "ошибка"}" }
+                    )
+                    iconPackRevision++
+                }
+            },
+            onImportZip = { url ->
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        iconPackRepository.importZipFromUrl(url)
+                    }
+                    iconPackStatus = result.fold(
+                        { "Импортировано иконок: $it" },
+                        { "Ошибка ZIP: ${it.message ?: "неизвестная ошибка"}" }
+                    )
+                    iconPackRevision++
+                }
+            },
+            onOpenApkUrl = { url ->
+                runCatching {
+                    val parsed = Uri.parse(url.trim())
+                    require(parsed.scheme.equals("https", ignoreCase = true))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, parsed))
+                    iconPackStatus = "Установи APK через Android, затем выбери его в списке наборов."
+                }.onFailure {
+                    iconPackStatus = "Для APK нужна корректная HTTPS-ссылка."
+                }
+            },
+            onResetIconPack = {
+                iconPackRepository.clear()
+                iconPackRevision++
+                iconPackStatus = "Используются стандартные иконки приложений."
             },
             onBack = { showCustomization = false }
         )
@@ -199,7 +250,8 @@ fun HomeScreen(
             onBack = { showAppDrawer = false },
             onLaunch = { app ->
                 appRepository.launch(app, context)
-            }
+            },
+            iconPackRevision = iconPackRevision
         )
     } else {
         HomeWorkspace(
@@ -216,6 +268,7 @@ fun HomeScreen(
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
+            iconPackRevision = iconPackRevision,
             onPageChange = { page ->
                 settingsViewModel.updateSettings {
                     it.copy(currentPage = page.coerceIn(0, pageCount - 1))
@@ -280,6 +333,7 @@ private fun HomeWorkspace(
     dockApps: List<LauncherApp>,
     onOpenSettings: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
+    iconPackRevision: Int,
     onPageChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -421,7 +475,8 @@ private fun HomeWorkspace(
                             app = app,
                             iconSizeDp = settings.iconSizeDp,
                             compact = false,
-                            onClick = { onLaunch(app) }
+                            onClick = { onLaunch(app) },
+                            iconPackRevision = iconPackRevision
                         )
                     }
                 }
@@ -525,7 +580,8 @@ private fun HomeWorkspace(
                                 app = app,
                                 iconSizeDp = 46,
                                 compact = true,
-                                onClick = { onLaunch(app) }
+                                onClick = { onLaunch(app) },
+                            iconPackRevision = iconPackRevision
                             )
                         }
                     }
@@ -542,7 +598,8 @@ private fun AppDrawer(
     apps: List<LauncherApp>,
     isLoading: Boolean,
     onBack: () -> Unit,
-    onLaunch: (LauncherApp) -> Unit
+    onLaunch: (LauncherApp) -> Unit,
+    iconPackRevision: Int
 ) {
     var searchText by rememberSaveable {
         mutableStateOf("")
@@ -679,7 +736,8 @@ private fun AppDrawer(
                                 app = app,
                                 iconSizeDp = 48,
                                 compact = false,
-                                onClick = { onLaunch(app) }
+                                onClick = { onLaunch(app) },
+                            iconPackRevision = iconPackRevision
                             )
                         }
                     }
@@ -741,20 +799,27 @@ private fun AppTile(
     app: LauncherApp,
     iconSizeDp: Int,
     compact: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    iconPackRevision: Int = 0
 ) {
     val context = LocalContext.current
+    val iconPackRepository = remember(context) { IconPackRepository(context) }
+    val activeIconPack = iconPackRepository.activePackLabel()
     var showAppMenu by remember {
         mutableStateOf(false)
     }
 
     val icon by produceState<ImageBitmap?>(
         initialValue = null,
-        key1 = app.packageName,
-        key2 = app.activityName
+        key1 = "${app.packageName}/${app.activityName}/$activeIconPack/$iconPackRevision"
     ) {
         value = withContext(Dispatchers.IO) {
             runCatching {
+                iconPackRepository.loadIconBitmap(
+                    app.packageName,
+                    app.activityName
+                )?.let { return@runCatching it.asImageBitmap() }
+
                 val drawable: Drawable =
                     context.packageManager.getActivityIcon(
                         ComponentName(
