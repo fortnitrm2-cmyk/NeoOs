@@ -349,6 +349,15 @@ fun CustomizationScreen(
                 )
 
                 SettingSlider(
+                    title = "Количество рядов",
+                    value = settings.gridRows.coerceIn(3, 10),
+                    range = 3..10,
+                    onValueChange = {
+                        onSettingsChange(settings.copy(gridRows = it))
+                    }
+                )
+
+                SettingSlider(
                     title = "Количество страниц",
                     value = settings.pageCount.coerceIn(1, 9),
                     range = 1..9,
