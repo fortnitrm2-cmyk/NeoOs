@@ -858,8 +858,15 @@ private fun AppDrawer(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                color = Color.White.copy(alpha = 0.94f),
-                shadowElevation = 3.dp
+                color = if (settings.liquidGlassEnabled) {
+                    Color.White.copy(alpha = 0.72f)
+                } else {
+                    Color.White.copy(alpha = 0.94f)
+                },
+                border = if (settings.liquidGlassEnabled) {
+                    BorderStroke(1.dp, Color.White.copy(alpha = 0.38f))
+                } else null,
+                shadowElevation = if (settings.liquidGlassEnabled) 5.dp else 3.dp
             ) {
                 OutlinedTextField(
                     value = searchText,
