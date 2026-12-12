@@ -70,6 +70,8 @@ fun CustomizationScreen(
     onImportZip: (String) -> Unit,
     onOpenApkUrl: (String) -> Unit,
     onResetIconPack: () -> Unit,
+    onChooseMtzTheme: () -> Unit = {},
+    mtzThemeStatus: String? = null,
     onBack: () -> Unit
  ) {
     var zipUrl by rememberSaveable { mutableStateOf("") }
@@ -281,6 +283,29 @@ fun CustomizationScreen(
                 ) {
                     Text("Сбросить набор иконок")
                 }
+            }
+
+            SettingsSection(title = "Темы MTZ") {
+                Text(
+                    text = "Импортируй тему Xiaomi в формате .mtz. NeoOS применит совместимые обои, акцентный цвет и иконки, если архив содержит подходящие ресурсы.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                )
+                androidx.compose.material3.Button(
+                    onClick = onChooseMtzTheme,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Выбрать MTZ-файл")
+                }
+                if (!mtzThemeStatus.isNullOrBlank()) {
+                    Text(
+                        text = mtzThemeStatus,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = "Системные панели, экран блокировки и оформление других приложений не меняются: для этого нужны системные привилегии.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
             }
 
             SettingsSection(title = "Рабочий стол") {
