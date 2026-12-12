@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -447,6 +449,26 @@ fun HomeWidgetsSection(
                                                 modifier = Modifier.weight(1f)
                                             )
 
+                                            IconButton(onClick = {
+                                                updatePlacement(placement.copy(column = (placement.column - 1).coerceAtLeast(0)), updateSize = false)
+                                            }) {
+                                                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Сдвинуть виджет влево", tint = Color.White)
+                                            }
+                                            IconButton(onClick = {
+                                                updatePlacement(placement.copy(column = (placement.column + 1).coerceAtMost(WIDGET_GRID_COLUMNS - placement.spanX)), updateSize = false)
+                                            }) {
+                                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Сдвинуть виджет вправо", tint = Color.White)
+                                            }
+                                            IconButton(onClick = {
+                                                updatePlacement(placement.copy(row = (placement.row - 1).coerceAtLeast(0)), updateSize = false)
+                                            }) {
+                                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Сдвинуть виджет вверх", tint = Color.White)
+                                            }
+                                            IconButton(onClick = {
+                                                updatePlacement(placement.copy(row = placement.row + 1), updateSize = false)
+                                            }) {
+                                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Сдвинуть виджет вниз", tint = Color.White)
+                                            }
                                             IconButton(
                                                 onClick = {
                                                     widgetHost.removeWidgetId(id)
