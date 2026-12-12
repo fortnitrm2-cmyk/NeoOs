@@ -22,6 +22,8 @@ class HomeWidgetHost(context: Context) {
         private const val PREFS_NAME = "neoos_widgets"
         private const val WIDGET_IDS_KEY = "widget_ids"
         private const val WIDGET_PLACEMENTS_KEY = "widget_placements"
+        private const val CURRENT_PAGE_KEY = "widget_current_page"
+        private const val PAGE_COUNT_KEY = "widget_page_count"
     }
 
     private val appContext = context.applicationContext
@@ -70,7 +72,12 @@ class HomeWidgetHost(context: Context) {
 
         val placements = loadWidgetPlacements().toMutableList()
         if (placements.none { it.appWidgetId == id }) {
-            placements.add(HomeWidgetPlacement(appWidgetId = id))
+            placements.add(
+                HomeWidgetPlacement(
+                    appWidgetId = id,
+                    page = loadCurrentPage()
+                )
+            )
             saveWidgetPlacements(placements)
         }
     }
@@ -143,9 +150,7 @@ class HomeWidgetHost(context: Context) {
             .apply()
     }
 
-    fun updateWidgetPlacement(
-        placement: HomeWidgetPlacement
-    ) {
+    fun updateWidgetPlacement(placement: HomeWidgetPlacement) {
         val updated = loadWidgetPlacements()
             .filterNot { it.appWidgetId == placement.appWidgetId } +
             placement
@@ -153,15 +158,35 @@ class HomeWidgetHost(context: Context) {
         saveWidgetPlacements(updated)
     }
 
+    fun loadCurrentPage(): Int {
+        return preferences.getInt(CURRENT_PAGE_KEY, 0).coerceAtLeast(0)
+    }
+
+    fun saveCurrentPage(page: Int) {
+        preferences.edit()
+            .putInt(CURRENT_PAGE_KEY, page.coerceAtLeast(0))
+            .apply()
+    }
+
+    fun loadPageCount(): Int {
+        return preferences.getInt(PAGE_COUNT_KEY, 1).coerceIn(1, 9)
+    }
+
+    fun savePageCount(count: Int) {
+        val safeCount = count.coerceIn(1, 9)
+        val safeCurrent = loadCurrentPage().coerceAtMost(safeCount - 1)
+
+        preferences.edit()
+            .putInt(PAGE_COUNT_KEY, safeCount)
+            .putInt(CURRENT_PAGE_KEY, safeCurrent)
+            .apply()
+    }
+
     fun startListening() {
-        runCatching {
-            host.startListening()
-        }
+        runCatching { host.startListening() }
     }
 
     fun stopListening() {
-        runCatching {
-            host.stopListening()
-        }
+        runCatching { host.stopListening() }
     }
 }
