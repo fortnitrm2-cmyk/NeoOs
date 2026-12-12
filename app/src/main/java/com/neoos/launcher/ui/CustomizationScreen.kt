@@ -30,6 +30,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.neoos.launcher.home.HomeSettings
 import com.neoos.launcher.home.ThemeMode
+import com.neoos.launcher.icons.InstalledIconPack
 import kotlin.math.roundToInt
 
 private val accentPresets = listOf(
@@ -57,8 +62,18 @@ fun CustomizationScreen(
     onSettingsChange: (HomeSettings) -> Unit,
     onSelectWallpaper: () -> Unit,
     onClearWallpaper: () -> Unit,
+    installedIconPacks: List<InstalledIconPack>,
+    activeIconPackLabel: String?,
+    iconPackStatus: String?,
+    onSelectInstalledIconPack: (String) -> Unit,
+    onImportZip: (String) -> Unit,
+    onOpenApkUrl: (String) -> Unit,
+    onResetIconPack: () -> Unit,
     onBack: () -> Unit
-) {
+ ) {
+    var zipUrl by rememberSaveable { mutableStateOf("") }
+    var apkUrl by rememberSaveable { mutableStateOf("") }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -186,6 +201,77 @@ fun CustomizationScreen(
                     ) {
                         Text("Вернуть стандартные обои")
                     }
+                }
+            }
+
+            SettingsSection(title = "Иконки приложений") {
+                Text(
+                    text = "Активный набор: ${activeIconPackLabel ?: "Стандартные иконки"}",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (installedIconPacks.isEmpty()) {
+                    Text(
+                        text = "Установленные APK-наборы пока не найдены. Сначала установи APK через Android.",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                } else {
+                    installedIconPacks.forEach { pack ->
+                        androidx.compose.material3.TextButton(
+                            onClick = { onSelectInstalledIconPack(pack.packageName) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Применить: ${pack.label}")
+                        }
+                    }
+                }
+
+                androidx.compose.material3.OutlinedTextField(
+                    value = zipUrl,
+                    onValueChange = { zipUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("HTTPS-ссылка на ZIP") }
+                )
+                androidx.compose.material3.Button(
+                    onClick = { onImportZip(zipUrl.trim()) },
+                    enabled = zipUrl.trim().startsWith("https://"),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Загрузить ZIP-набор")
+                }
+
+                androidx.compose.material3.OutlinedTextField(
+                    value = apkUrl,
+                    onValueChange = { apkUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("HTTPS-ссылка на APK") }
+                )
+                androidx.compose.material3.Button(
+                    onClick = { onOpenApkUrl(apkUrl.trim()) },
+                    enabled = apkUrl.trim().startsWith("https://"),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Открыть APK для установки")
+                }
+                Text(
+                    text = "APK устанавливается только системным установщиком Android. После установки набор появится в списке выше.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+
+                if (!iconPackStatus.isNullOrBlank()) {
+                    Text(
+                        text = iconPackStatus,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onResetIconPack,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Сбросить набор иконок")
                 }
             }
 
