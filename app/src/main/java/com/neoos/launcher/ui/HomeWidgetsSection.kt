@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -121,7 +122,8 @@ private fun findFreeWidgetPlacement(
 @Composable
 fun HomeWidgetsSection(
     currentPage: Int,
-    pageCount: Int
+    pageCount: Int,
+    glassEnabled: Boolean = true
 ) {
     val context = LocalContext.current
     val activity = context.findActivity() ?: return
@@ -415,7 +417,14 @@ fun HomeWidgetsSection(
                                     modifier = Modifier
                                         .layoutId(id)
                                         .fillMaxSize(),
-                                    color = Color.White.copy(alpha = 0.08f),
+                                    color = if (glassEnabled) {
+                                        Color.White.copy(alpha = 0.12f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.08f)
+                                    },
+                                    border = if (glassEnabled) {
+                                        BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                                    } else null,
                                     shape = androidx.compose.foundation.shape.RoundedCornerShape(
                                         16.dp
                                     )
