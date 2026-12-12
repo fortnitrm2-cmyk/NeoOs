@@ -9,21 +9,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,9 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -50,8 +52,15 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.neoos.launcher.LauncherApp
 import com.neoos.launcher.LauncherAppRepository
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private val NeoBackground = Color(0xFF101116)
+private val NeoAccent = Color(0xFFB9AEFF)
 
 @Composable
 fun HomeScreen(appRepository: LauncherAppRepository) {
@@ -60,11 +69,9 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
     var apps by remember {
         mutableStateOf<List<LauncherApp>>(emptyList())
     }
-
     var searchText by rememberSaveable {
         mutableStateOf("")
     }
-
     var isLoading by remember {
         mutableStateOf(true)
     }
@@ -78,13 +85,32 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
     }
 
     val filteredApps = remember(apps, searchText) {
-        if (searchText.isBlank()) {
-            apps
-        } else {
-            apps.filter {
-                it.label.contains(searchText.trim(), ignoreCase = true)
-            }
+        if (searchText.isBlank()) apps
+        else apps.filter {
+            it.label.contains(searchText.trim(), ignoreCase = true)
         }
+    }
+
+    val dockApps = remember(apps) {
+        val preferred = listOf(
+            listOf("phone", "телефон", "dialer"),
+            listOf("message", "сообщ", "sms"),
+            listOf("chrome", "browser", "браузер", "интернет"),
+            listOf("camera", "камера")
+        )
+
+        preferred.mapNotNull { words ->
+            apps.firstOrNull { app ->
+                words.any { word ->
+                    app.label.contains(word, ignoreCase = true)
+                }
+            }
+        }.distinctBy { it.packageName }
+            .let { selected ->
+                (selected + apps.filterNot { it in selected })
+                    .distinctBy { it.packageName }
+                    .take(4)
+            }
     }
 
     Box(
@@ -92,35 +118,24 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF191B22),
-                        Color(0xFF101116),
-                        Color(0xFF0B0C10)
+                    listOf(
+                        Color(0xFF25283A),
+                        Color(0xFF151722),
+                        NeoBackground
                     )
                 )
             )
-            .padding(horizontal = 18.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp)
         ) {
-            Spacer(Modifier.height(34.dp))
-
-            Text(
-                text = "NeoOS",
-                color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Light
-            )
-
-            Text(
-                text = "Твой экран. Твои правила.",
-                color = Color(0xFFB8BBC8),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Light
-            )
-
             Spacer(Modifier.height(24.dp))
+
+            ClockHeader()
+
+            Spacer(Modifier.height(22.dp))
 
             OutlinedTextField(
                 value = searchText,
@@ -139,47 +154,51 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
                 shape = RoundedCornerShape(24.dp)
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                text = "Приложения",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.height(12.dp))
 
             when {
                 isLoading -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            color = Color(0xFF1A73E8)
-                        )
+                        Text("Загрузка приложений…", color = Color.LightGray)
                     }
                 }
 
                 filteredApps.isEmpty() -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (apps.isEmpty()) {
-                                "Приложения не найдены"
-                            } else {
-                                "Ничего не найдено"
-                            },
-                            color = Color(0xFFB8BBC8),
-                            textAlign = TextAlign.Center
+                            text = "Приложения не найдены",
+                            color = Color.LightGray
                         )
                     }
                 }
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
-                        modifier = Modifier.fillMaxSize(),
+                        columns = GridCells.Adaptive(minSize = 72.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         contentPadding = PaddingValues(
                             top = 4.dp,
-                            bottom = 28.dp
+                            bottom = 16.dp
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(22.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         items(
                             items = filteredApps,
@@ -189,6 +208,7 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
                         ) { app ->
                             AppTile(
                                 app = app,
+                                compact = false,
                                 onClick = {
                                     appRepository.launch(app, context)
                                 }
@@ -197,18 +217,100 @@ fun HomeScreen(appRepository: LauncherAppRepository) {
                     }
                 }
             }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                color = Color.White.copy(alpha = 0.10f),
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    dockApps.forEach { app ->
+                        AppTile(
+                            app = app,
+                            compact = true,
+                            onClick = {
+                                appRepository.launch(app, context)
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun ClockHeader() {
+    var now by remember {
+        mutableStateOf(LocalDateTime.now())
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1000)
+        }
+    }
+
+    val time = remember(now) {
+        now.format(DateTimeFormatter.ofPattern("HH:mm"))
+    }
+
+    val date = remember(now) {
+        now.format(
+            DateTimeFormatter.ofPattern(
+                "EEEE, d MMMM",
+                Locale("ru")
+            )
+        ).replaceFirstChar { it.uppercase() }
+    }
+
+    Column {
+        Text(
+            text = time,
+            color = Color.White,
+            fontSize = 62.sp,
+            fontWeight = FontWeight.ExtraLight,
+            letterSpacing = (-2).sp
+        )
+
+        Text(
+            text = date,
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 15.sp
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = "NEOOS",
+            color = NeoAccent,
+            fontSize = 11.sp,
+            letterSpacing = 4.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
 @Composable
 private fun AppTile(
     app: LauncherApp,
+    compact: Boolean,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
 
-    val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+    val icon by produceState<ImageBitmap?>(
         initialValue = null,
         key1 = app.packageName,
         key2 = app.activityName
@@ -231,13 +333,9 @@ private fun AppTile(
         }
     }
 
-    var pressed by remember {
-        mutableStateOf(false)
-    }
-
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(
                 horizontal = 2.dp,
@@ -247,8 +345,7 @@ private fun AppTile(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
+                .size(if (compact) 52.dp else 64.dp),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) {
@@ -256,39 +353,38 @@ private fun AppTile(
                     bitmap = icon!!,
                     contentDescription = app.label,
                     modifier = Modifier
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(17.dp)),
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Fit
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .height(56.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Color(0xFF303440)),
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(Color(0xFF343747)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = app.label.take(1).uppercase(),
                         color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Light
+                        fontSize = 23.sp
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(5.dp))
+        if (!compact) {
+            Spacer(Modifier.height(5.dp))
 
-        Text(
-            text = app.label,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Light,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = app.label,
+                color = Color.White,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
