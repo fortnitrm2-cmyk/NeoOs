@@ -286,8 +286,8 @@ fun CustomizationScreen(
             SettingsSection(title = "Рабочий стол") {
                 SettingSlider(
                     title = "Количество столбцов",
-                    value = settings.gridColumns,
-                    range = 3..8,
+                    value = settings.gridColumns.coerceIn(3, 5),
+                    range = 3..5,
                     onValueChange = {
                         onSettingsChange(
                             settings.copy(gridColumns = it)
