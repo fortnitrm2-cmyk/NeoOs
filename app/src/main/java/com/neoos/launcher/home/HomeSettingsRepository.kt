@@ -49,7 +49,8 @@ class HomeSettingsRepository(context: Context) {
             clockVisible = preferences.getBoolean("clock_visible", true),
             clockSizeSp = preferences.getInt("clock_size", 62)
                 .coerceIn(24, 120),
-            setupCompleted = preferences.getBoolean("setup_completed", false),
+            setupCompleted = preferences.getBoolean("setup_completed", false) &&
+                preferences.getInt("setup_version", 0) >= 2,
             iconPackVersion = preferences.getInt("icon_pack_version", 0)
         )
     }
@@ -82,6 +83,7 @@ class HomeSettingsRepository(context: Context) {
             .putBoolean("clock_visible", settings.clockVisible)
             .putInt("clock_size", settings.clockSizeSp.coerceIn(24, 120))
             .putBoolean("setup_completed", settings.setupCompleted)
+            .putInt("setup_version", 2)
             .putInt("icon_pack_version", settings.iconPackVersion.coerceAtLeast(0))
             .apply()
     }
