@@ -349,7 +349,6 @@ fun HomeFoldersSection(
                         }
                     }
                 }
-            }
             },
             confirmButton = {
                 TextButton(
