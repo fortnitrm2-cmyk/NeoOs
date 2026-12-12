@@ -208,7 +208,7 @@ private fun AppTile(
 ) {
     val context = LocalContext.current
 
-    val icon by produceState(
+    val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
         key1 = app.packageName,
         key2 = app.activityName
