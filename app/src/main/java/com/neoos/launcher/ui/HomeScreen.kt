@@ -1,10 +1,14 @@
 package com.neoos.launcher.ui
 
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -194,6 +200,9 @@ private fun HomeWorkspace(
     modifier: Modifier = Modifier
 ) {
     val accent = Color(settings.accentColor)
+    var showWorkspaceMenu by remember {
+        mutableStateOf(false)
+    }
 
     Box(
         modifier = modifier
@@ -281,7 +290,41 @@ private fun HomeWorkspace(
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = {
+                            showWorkspaceMenu = true
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                DropdownMenu(
+                    expanded = showWorkspaceMenu,
+                    onDismissRequest = {
+                        showWorkspaceMenu = false
+                    }
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text("Настройки рабочего стола")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            showWorkspaceMenu = false
+                            onOpenSettings()
+                        }
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier
@@ -294,9 +337,7 @@ private fun HomeWorkspace(
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
-                            .size(
-                                if (index == 0) 7.dp else 5.dp
-                            )
+                            .size(if (index == 0) 7.dp else 5.dp)
                             .clip(CircleShape)
                             .background(
                                 if (index == 0) accent
@@ -545,6 +586,9 @@ private fun AppTile(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    var showAppMenu by remember {
+        mutableStateOf(false)
+    }
 
     val icon by produceState<ImageBitmap?>(
         initialValue = null,
@@ -572,7 +616,12 @@ private fun AppTile(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    showAppMenu = true
+                }
+            )
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -620,5 +669,40 @@ private fun AppTile(
                 textAlign = TextAlign.Center
             )
         }
+    }
+
+    DropdownMenu(
+        expanded = showAppMenu,
+        onDismissRequest = {
+            showAppMenu = false
+        }
+    ) {
+        DropdownMenuItem(
+            text = {
+                Text("Открыть")
+            },
+            onClick = {
+                showAppMenu = false
+                onClick()
+            }
+        )
+
+        DropdownMenuItem(
+            text = {
+                Text("Сведения о приложении")
+            },
+            onClick = {
+                showAppMenu = false
+
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${app.packageName}")
+                        )
+                    )
+                }
+            }
+        )
     }
 }
