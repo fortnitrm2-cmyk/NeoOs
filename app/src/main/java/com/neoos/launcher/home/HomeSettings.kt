@@ -27,5 +27,6 @@ data class HomeSettings(
     val currentPage: Int = 0,
 
     val clockVisible: Boolean = true,
-    val clockSizeSp: Int = 62
+    val clockSizeSp: Int = 62,
+    val setupCompleted: Boolean = false
 )
