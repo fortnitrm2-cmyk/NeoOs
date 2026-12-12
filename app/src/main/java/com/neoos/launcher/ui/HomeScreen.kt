@@ -626,7 +626,7 @@ private fun HomeWorkspace(
                         onClick = { if (!editMode) onLaunch(app) },
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
-                        onEnterEditMode = { editMode = true; showHomeActions = true },
+                        onEnterEditMode = { editMode = true },
                         isDropTarget = dropTargetPackage == app.packageName,
                         onDragPosition = { dragPoint ->
                             dropTargetPackage = if (dragPoint == null) null else {
