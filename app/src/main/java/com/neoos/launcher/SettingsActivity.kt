@@ -116,6 +116,9 @@ class SettingsActivity : ComponentActivity() {
                             } else {
                                 "Применена тема «${imported.name}». Иконки не найдены или формат не поддержан."
                             }
+                            settingsViewModel.updateSettings {
+                                it.copy(iconPackVersion = it.iconPackVersion + 1)
+                            }
                             refreshKey++
                         } else {
                             status = "Не удалось импортировать MTZ: ${importedResult.exceptionOrNull()?.message ?: "неизвестная ошибка"}"
@@ -154,6 +157,11 @@ class SettingsActivity : ComponentActivity() {
                                 { "Подключено иконок: $it" },
                                 { "Не удалось открыть набор: ${it.message ?: "ошибка"}" }
                             )
+                            if (result.isSuccess) {
+                                settingsViewModel.updateSettings {
+                                    it.copy(iconPackVersion = it.iconPackVersion + 1)
+                                }
+                            }
                             refreshKey++
                         }
                     },
@@ -166,6 +174,11 @@ class SettingsActivity : ComponentActivity() {
                                 { "Импортировано иконок: $it" },
                                 { "Ошибка ZIP: ${it.message ?: "неизвестная ошибка"}" }
                             )
+                            if (result.isSuccess) {
+                                settingsViewModel.updateSettings {
+                                    it.copy(iconPackVersion = it.iconPackVersion + 1)
+                                }
+                            }
                             refreshKey++
                         }
                     },
@@ -181,6 +194,9 @@ class SettingsActivity : ComponentActivity() {
                     },
                     onResetIconPack = {
                         iconPackRepository.clear()
+                        settingsViewModel.updateSettings {
+                            it.copy(iconPackVersion = it.iconPackVersion + 1)
+                        }
                         refreshKey++
                         status = "Используются стандартные иконки."
                     },
