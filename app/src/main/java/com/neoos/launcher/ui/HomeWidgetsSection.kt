@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.neoos.launcher.MainActivity
@@ -671,7 +670,14 @@ fun HomeWidgetsSection(
 
                 layout(
                     width = width,
-                    height = constraints.constrainHeight(totalHeight)
+                    height = if (constraints.maxHeight == Constraints.Infinity) {
+                        totalHeight.coerceAtLeast(constraints.minHeight)
+                    } else {
+                        totalHeight.coerceIn(
+                            constraints.minHeight,
+                            constraints.maxHeight
+                        )
+                    }
                 ) {
                     placeables.forEachIndexed { index, placeable ->
                         val placement = visibleWidgets.first {
