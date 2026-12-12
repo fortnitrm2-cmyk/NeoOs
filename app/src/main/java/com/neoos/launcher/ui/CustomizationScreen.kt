@@ -55,6 +55,8 @@ private val accentPresets = listOf(
 fun CustomizationScreen(
     settings: HomeSettings,
     onSettingsChange: (HomeSettings) -> Unit,
+    onSelectWallpaper: () -> Unit,
+    onClearWallpaper: () -> Unit,
     onBack: () -> Unit
 ) {
     Surface(
@@ -156,6 +158,33 @@ fun CustomizationScreen(
                             color = Color(colorValue),
                             shape = CircleShape
                         ) {}
+                    }
+                }
+            }
+
+            SettingsSection(title = "Обои") {
+                Text(
+                    text = if (settings.wallpaperUri.isNullOrBlank()) {
+                        "Сейчас используются стандартные обои NeoOS"
+                    } else {
+                        "Пользовательские обои выбраны"
+                    },
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                androidx.compose.material3.Button(
+                    onClick = onSelectWallpaper,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Выбрать изображение")
+                }
+
+                if (!settings.wallpaperUri.isNullOrBlank()) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onClearWallpaper,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Вернуть стандартные обои")
                     }
                 }
             }
