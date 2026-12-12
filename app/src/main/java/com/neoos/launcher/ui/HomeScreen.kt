@@ -455,6 +455,7 @@ private fun HomeWorkspace(
     var editMode by remember { mutableStateOf(false) }
     var appToMoveToFolder by remember { mutableStateOf<LauncherApp?>(null) }
     var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
+    var dropTargetPackage by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = modifier
@@ -625,6 +626,15 @@ private fun HomeWorkspace(
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
                         onEnterEditMode = { editMode = true; showHomeActions = true },
+                        isDropTarget = dropTargetPackage == app.packageName,
+                        onDragPosition = { dragPoint ->
+                            dropTargetPackage = if (dragPoint == null) null else {
+                                desktopApps.firstOrNull { candidate ->
+                                    candidate.packageName != app.packageName &&
+                                        appTileBounds[candidate.packageName]?.contains(dragPoint) == true
+                                }?.packageName
+                            }
+                        },
                         onDropTo = { dropPoint ->
                             val target = desktopApps.firstOrNull { candidate ->
                                 candidate.packageName != app.packageName &&
@@ -1123,6 +1133,8 @@ private fun AppTile(
     editMode: Boolean = false,
     onEnterEditMode: () -> Unit = {},
     onDropTo: (Offset) -> Unit = {},
+    onDragPosition: (Offset?) -> Unit = {},
+    isDropTarget: Boolean = false,
     onPositioned: (Rect) -> Unit = {},
     onAddToFolder: (() -> Unit)? = null
 ) {
@@ -1178,6 +1190,14 @@ private fun AppTile(
                 scaleY = if (isDragging) 1.06f else 1f
             }
             .clip(RoundedCornerShape(18.dp))
+            .then(
+                if (editMode && isDropTarget) {
+                    Modifier.border(
+                        BorderStroke(2.dp, Color(0xFF9CCBFF)),
+                        RoundedCornerShape(18.dp)
+                    ).background(Color(0xFF9CCBFF).copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                } else Modifier
+            )
             .pointerInput(editMode) {
                 if (editMode) {
                     detectDragGesturesAfterLongPress(
@@ -1185,16 +1205,19 @@ private fun AppTile(
                             isDragging = true
                             dragOffset = Offset.Zero
                             dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
+                            onDragPosition(dropPoint.takeIf { it.isSpecified })
                         },
                         onDrag = { change, amount ->
                             change.consume()
                             dragOffset += amount
                             dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
+                            onDragPosition(dropPoint.takeIf { it.isSpecified })
                         },
                         onDragEnd = {
                             isDragging = false
                             dragOffset = Offset.Zero
                             if (dropPoint.isSpecified) onDropTo(dropPoint)
+                            onDragPosition(null)
                             dropPoint = Offset.Unspecified
                         },
                         onDragCancel = {
