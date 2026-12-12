@@ -335,6 +335,7 @@ fun HomeScreen(
             onOpenSettings = {
                 context.startActivity(Intent(context, SettingsActivity::class.java))
             },
+            onOpenDrawer = { showAppDrawer = true },
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
@@ -444,6 +445,7 @@ private fun HomeWorkspace(
     onFoldersChange: (List<HomeFolder>) -> Unit,
     dockApps: List<LauncherApp>,
     onOpenSettings: () -> Unit,
+    onOpenDrawer: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
     iconPackRevision: Int,
     onPageChange: (Int) -> Unit,
@@ -451,157 +453,123 @@ private fun HomeWorkspace(
 ) {
     val accent = Color(settings.accentColor)
     var showWorkspaceMenu by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         if (wallpaper != null) {
             Image(
-                bitmap = wallpaper!!,
+                bitmap = wallpaper,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF292D40),
-                                Color(0xFF191C28),
-                                NeoBackground
-                            )
-                        )
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF46566F), Color(0xFF26364C), Color(0xFF172333))
                     )
+                )
             )
         }
 
+        // A restrained scrim keeps labels legible without turning the wallpaper into a card UI.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (wallpaper != null) 0.14f else 0f))
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.18f))
+                )
+            )
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp)
+                .padding(horizontal = 18.dp)
+                .padding(top = 10.dp, bottom = 8.dp)
         ) {
-            Spacer(Modifier.height(18.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(Modifier.weight(1f))
+                Text(
+                    text = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())),
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Настройки",
-                        tint = Color.White.copy(alpha = 0.85f)
-                    )
+                    Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = Color.White)
                 }
             }
-
-            Spacer(Modifier.height(30.dp))
 
             if (settings.clockVisible) {
                 ClockHeader(settings)
+            } else {
+                Spacer(Modifier.height(14.dp))
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(14.dp))
 
-            Spacer(Modifier.height(12.dp))
-            if (desktopApps.isNotEmpty()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(gridColumns),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(210.dp),
-                    userScrollEnabled = false,
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+            Surface(
+                onClick = onOpenDrawer,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = Color.White.copy(alpha = 0.88f),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(
-                        items = desktopApps,
-                        key = {
-                            "${it.packageName}/${it.activityName}"
-                        }
-                    ) { app ->
-                        AppTile(
-                            app = app,
-                            iconSizeDp = settings.iconSizeDp,
-                            compact = false,
-                            onClick = { onLaunch(app) },
-                            iconPackRevision = iconPackRevision
-                        )
-                    }
+                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF46515F))
+                    Spacer(Modifier.size(12.dp))
+                    Text("Поиск приложений", color = Color(0xFF46515F), fontSize = 15.sp)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(18.dp))
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(gridColumns),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                userScrollEnabled = true,
+                contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(
+                    items = desktopApps,
+                    key = { "${it.packageName}/${it.activityName}" }
+                ) { app ->
+                    AppTile(
+                        app = app,
+                        iconSizeDp = settings.iconSizeDp,
+                        compact = false,
+                        onClick = { onLaunch(app) },
+                        iconPackRevision = iconPackRevision
+                    )
+                }
+            }
 
             HomeWidgetsSection(
                 currentPage = settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1),
                 pageCount = settings.pageCount.coerceIn(1, 9)
             )
 
-            Spacer(Modifier.height(12.dp))
-
-            HomeFoldersSection(
-                folders = folders,
-                apps = allApps,
-                onFoldersChange = onFoldersChange,
-                onLaunch = onLaunch
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = {},
-                        onLongClick = {
-                            showWorkspaceMenu = true
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                DropdownMenu(
-                    expanded = showWorkspaceMenu,
-                    onDismissRequest = {
-                        showWorkspaceMenu = false
-                    }
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text("Настройки рабочего стола")
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            showWorkspaceMenu = false
-                            onOpenSettings()
-                        }
-                    )
-                }
+            if (folders.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                HomeFoldersSection(
+                    folders = folders,
+                    apps = allApps,
+                    onFoldersChange = onFoldersChange,
+                    onLaunch = onLaunch
+                )
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -612,10 +580,7 @@ private fun HomeWorkspace(
                             .padding(horizontal = 4.dp)
                             .size(if (selected) 7.dp else 5.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (selected) accent
-                                else Color.White.copy(alpha = 0.35f)
-                            )
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.48f))
                             .clickable { onPageChange(index) }
                     )
                 }
@@ -623,36 +588,46 @@ private fun HomeWorkspace(
 
             if (settings.dockEnabled && dockApps.isNotEmpty()) {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    color = Color.White.copy(alpha = 0.11f),
-                    shape = RoundedCornerShape(30.dp)
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    color = Color.White.copy(alpha = 0.76f),
+                    shape = RoundedCornerShape(30.dp),
+                    shadowElevation = 3.dp
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 8.dp,
-                                vertical = 12.dp
-                            ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         dockApps.forEach { app ->
                             AppTile(
                                 app = app,
-                                iconSizeDp = 46,
+                                iconSizeDp = 44,
                                 compact = true,
                                 onClick = { onLaunch(app) },
-                            iconPackRevision = iconPackRevision
+                                iconPackRevision = iconPackRevision
                             )
                         }
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+        ) {
+            DropdownMenu(
+                expanded = showWorkspaceMenu,
+                onDismissRequest = { showWorkspaceMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Настройки рабочего стола") },
+                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    onClick = {
+                        showWorkspaceMenu = false
+                        onOpenSettings()
+                    }
+                )
+            }
         }
     }
 }
