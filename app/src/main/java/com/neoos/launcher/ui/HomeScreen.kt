@@ -5,9 +5,9 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.neoos.launcher.LauncherApp
 import com.neoos.launcher.LauncherAppRepository
+import com.neoos.launcher.home.HomeFolder
+import com.neoos.launcher.home.HomeFolderRepository
 import com.neoos.launcher.home.HomeSettings
 import com.neoos.launcher.home.HomeSettingsViewModel
 import java.time.LocalDateTime
@@ -82,28 +84,20 @@ fun HomeScreen(
 ) {
     val settings by settingsViewModel.settings
     val context = LocalContext.current
+    val folderRepository = remember(context) { HomeFolderRepository(context) }
 
-    var showCustomization by rememberSaveable {
-        mutableStateOf(false)
+    var folders by remember(folderRepository) {
+        mutableStateOf(folderRepository.loadFolders())
     }
 
-    var showAppDrawer by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    var apps by remember {
-        mutableStateOf<List<LauncherApp>>(emptyList())
-    }
-
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
+    var showCustomization by rememberSaveable { mutableStateOf(false) }
+    var showAppDrawer by rememberSaveable { mutableStateOf(false) }
+    var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(appRepository) {
         isLoading = true
-        apps = runCatching {
-            appRepository.loadApps()
-        }.getOrDefault(emptyList())
+        apps = runCatching { appRepository.loadApps() }.getOrDefault(emptyList())
         isLoading = false
     }
 
@@ -113,9 +107,7 @@ fun HomeScreen(
             onSettingsChange = { updated ->
                 settingsViewModel.updateSettings { updated }
             },
-            onBack = {
-                showCustomization = false
-            }
+            onBack = { showCustomization = false }
         )
         return
     }
@@ -130,9 +122,7 @@ fun HomeScreen(
 
         val preferred = preferredWords.mapNotNull { words ->
             apps.firstOrNull { app ->
-                words.any { word ->
-                    app.label.contains(word, ignoreCase = true)
-                }
+                words.any { word -> app.label.contains(word, ignoreCase = true) }
             }
         }
 
@@ -141,68 +131,68 @@ fun HomeScreen(
             .take(settings.dockIconCount.coerceIn(3, 8))
     }
 
-    val desktopApps = remember(apps, settings.gridColumns) {
-        apps.take(settings.gridColumns.coerceIn(3, 5) * 2)
+    val appsInsideFolders = remember(folders) {
+        folders.flatMap { it.packageNames }.toSet()
+    }
+
+    val desktopApps = remember(apps, settings.gridColumns, appsInsideFolders) {
+        apps.filterNot { it.packageName in appsInsideFolders }
+            .take(settings.gridColumns.coerceIn(3, 5) * 2)
     }
 
     if (showAppDrawer) {
         AppDrawer(
             apps = apps,
             isLoading = isLoading,
-            onBack = {
-                showAppDrawer = false
-            },
-            onLaunch = { app ->
-                appRepository.launch(app, context)
-            }
+            onBack = { showAppDrawer = false },
+            onLaunch = { app -> appRepository.launch(app, context) }
         )
     } else {
         HomeWorkspace(
             settings = settings,
             desktopApps = desktopApps,
+            allApps = apps,
+            folders = folders,
+            onFoldersChange = { updated ->
+                folders = updated
+                folderRepository.saveFolders(updated)
+            },
             dockApps = dockApps,
-            onOpenSettings = {
-                showCustomization = true
-            },
-            onLaunch = { app ->
-                appRepository.launch(app, context)
-            },
+            onOpenSettings = { showCustomization = true },
+            onLaunch = { app -> appRepository.launch(app, context) },
             modifier = Modifier.pointerInput(showAppDrawer) {
                 var dragDistance = 0f
-
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, amount ->
                         change.consume()
                         dragDistance += amount
                     },
                     onDragEnd = {
-                        if (dragDistance < -85f) {
-                            showAppDrawer = true
-                        }
+                        if (dragDistance < -85f) showAppDrawer = true
                         dragDistance = 0f
                     },
-                    onDragCancel = {
-                        dragDistance = 0f
-                    }
+                    onDragCancel = { dragDistance = 0f }
                 )
             }
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeWorkspace(
     settings: HomeSettings,
     desktopApps: List<LauncherApp>,
+    allApps: List<LauncherApp>,
+    folders: List<HomeFolder>,
+    onFoldersChange: (List<HomeFolder>) -> Unit,
     dockApps: List<LauncherApp>,
     onOpenSettings: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accent = Color(settings.accentColor)
-    var showWorkspaceMenu by remember {
-        mutableStateOf(false)
-    }
+    var showWorkspaceMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -236,7 +226,6 @@ private fun HomeWorkspace(
                     letterSpacing = 3.sp,
                     modifier = Modifier.weight(1f)
                 )
-
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         imageVector = Icons.Default.Settings,
@@ -252,7 +241,7 @@ private fun HomeWorkspace(
                 ClockHeader(settings)
             }
 
-            Spacer(Modifier.height(34.dp))
+            Spacer(Modifier.height(28.dp))
 
             Text(
                 text = "Быстрый запуск",
@@ -261,13 +250,11 @@ private fun HomeWorkspace(
                 fontWeight = FontWeight.Medium
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             if (desktopApps.isNotEmpty()) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(
-                        settings.gridColumns.coerceIn(3, 5)
-                    ),
+                    columns = GridCells.Fixed(settings.gridColumns.coerceIn(3, 5)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp),
@@ -290,33 +277,33 @@ private fun HomeWorkspace(
                 }
             }
 
+            Spacer(Modifier.height(12.dp))
+
+            HomeFoldersSection(
+                folders = folders,
+                apps = allApps,
+                onFoldersChange = onFoldersChange,
+                onLaunch = onLaunch
+            )
+
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .combinedClickable(
                         onClick = {},
-                        onLongClick = {
-                            showWorkspaceMenu = true
-                        }
+                        onLongClick = { showWorkspaceMenu = true }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 DropdownMenu(
                     expanded = showWorkspaceMenu,
-                    onDismissRequest = {
-                        showWorkspaceMenu = false
-                    }
+                    onDismissRequest = { showWorkspaceMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = {
-                            Text("Настройки рабочего стола")
-                        },
+                        text = { Text("Настройки рабочего стола") },
                         leadingIcon = {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = null
-                            )
+                            Icon(Icons.Default.Settings, contentDescription = null)
                         },
                         onClick = {
                             showWorkspaceMenu = false
@@ -358,10 +345,7 @@ private fun HomeWorkspace(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
-                                horizontal = 8.dp,
-                                vertical = 12.dp
-                            ),
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -389,18 +373,11 @@ private fun AppDrawer(
     onBack: () -> Unit,
     onLaunch: (LauncherApp) -> Unit
 ) {
-    var searchText by rememberSaveable {
-        mutableStateOf("")
-    }
+    var searchText by rememberSaveable { mutableStateOf("") }
 
     val filteredApps = remember(apps, searchText) {
-        if (searchText.isBlank()) {
-            apps
-        } else {
-            apps.filter {
-                it.label.contains(searchText.trim(), ignoreCase = true)
-            }
-        }
+        if (searchText.isBlank()) apps
+        else apps.filter { it.label.contains(searchText.trim(), ignoreCase = true) }
     }
 
     Box(
@@ -423,9 +400,7 @@ private fun AppDrawer(
         ) {
             Spacer(Modifier.height(18.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
@@ -434,16 +409,13 @@ private fun AppDrawer(
                     )
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Все приложения",
                         color = Color.White,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-
                     Text(
                         text = "${apps.size} приложений",
                         color = Color.White.copy(alpha = 0.55f),
@@ -459,14 +431,9 @@ private fun AppDrawer(
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = {
-                    Text("Поиск приложений")
-                },
+                placeholder = { Text("Поиск приложений") },
                 leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Поиск"
-                    )
+                    Icon(Icons.Default.Search, contentDescription = "Поиск")
                 },
                 shape = RoundedCornerShape(22.dp)
             )
@@ -482,7 +449,7 @@ private fun AppDrawer(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Загрузка приложений…",
+                            "Загрузка приложений…",
                             color = Color.White.copy(alpha = 0.7f)
                         )
                     }
@@ -496,7 +463,7 @@ private fun AppDrawer(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Ничего не найдено",
+                            "Ничего не найдено",
                             color = Color.White.copy(alpha = 0.65f)
                         )
                     }
@@ -508,10 +475,7 @@ private fun AppDrawer(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        contentPadding = PaddingValues(
-                            top = 4.dp,
-                            bottom = 24.dp
-                        ),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
@@ -535,9 +499,7 @@ private fun AppDrawer(
 
 @Composable
 private fun ClockHeader(settings: HomeSettings) {
-    var now by remember {
-        mutableStateOf(LocalDateTime.now())
-    }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -552,13 +514,8 @@ private fun ClockHeader(settings: HomeSettings) {
 
     val date = remember(now) {
         now.format(
-            DateTimeFormatter.ofPattern(
-                "EEEE, d MMMM",
-                Locale("ru")
-            )
-        ).replaceFirstChar {
-            it.uppercase()
-        }
+            DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"))
+        ).replaceFirstChar { it.uppercase() }
     }
 
     Column {
@@ -569,7 +526,6 @@ private fun ClockHeader(settings: HomeSettings) {
             fontWeight = FontWeight.ExtraLight,
             letterSpacing = (-2).sp
         )
-
         Text(
             text = date,
             color = Color.White.copy(alpha = 0.72f),
@@ -586,9 +542,7 @@ private fun AppTile(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    var showAppMenu by remember {
-        mutableStateOf(false)
-    }
+    var showAppMenu by remember { mutableStateOf(false) }
 
     val icon by produceState<ImageBitmap?>(
         initialValue = null,
@@ -597,18 +551,10 @@ private fun AppTile(
     ) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val drawable: Drawable =
-                    context.packageManager.getActivityIcon(
-                        ComponentName(
-                            app.packageName,
-                            app.activityName
-                        )
-                    )
-
-                drawable.toBitmap(
-                    width = 128,
-                    height = 128
-                ).asImageBitmap()
+                val drawable: Drawable = context.packageManager.getActivityIcon(
+                    ComponentName(app.packageName, app.activityName)
+                )
+                drawable.toBitmap(width = 128, height = 128).asImageBitmap()
             }.getOrNull()
         }
     }
@@ -618,17 +564,13 @@ private fun AppTile(
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = {
-                    showAppMenu = true
-                }
+                onLongClick = { showAppMenu = true }
             )
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(
-                iconSizeDp.coerceIn(40, 96).dp
-            ),
+            modifier = Modifier.size(iconSizeDp.coerceIn(40, 96).dp),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) {
@@ -659,7 +601,6 @@ private fun AppTile(
 
         if (!compact) {
             Spacer(Modifier.height(6.dp))
-
             Text(
                 text = app.label,
                 color = Color.White,
@@ -673,27 +614,19 @@ private fun AppTile(
 
     DropdownMenu(
         expanded = showAppMenu,
-        onDismissRequest = {
-            showAppMenu = false
-        }
+        onDismissRequest = { showAppMenu = false }
     ) {
         DropdownMenuItem(
-            text = {
-                Text("Открыть")
-            },
+            text = { Text("Открыть") },
             onClick = {
                 showAppMenu = false
                 onClick()
             }
         )
-
         DropdownMenuItem(
-            text = {
-                Text("Сведения о приложении")
-            },
+            text = { Text("Сведения о приложении") },
             onClick = {
                 showAppMenu = false
-
                 runCatching {
                     context.startActivity(
                         Intent(
