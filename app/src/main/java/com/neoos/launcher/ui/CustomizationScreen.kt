@@ -1,0 +1,329 @@
+
+package com.neoos.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.neoos.launcher.home.HomeSettings
+import com.neoos.launcher.home.ThemeMode
+import kotlin.math.roundToInt
+
+private val accentPresets = listOf(
+    0xFFB9AEFF,
+    0xFF8AB4F8,
+    0xFF80CBC4,
+    0xFFFFB86C,
+    0xFFFF8FA3,
+    0xFFB8E986,
+    0xFFE6A8FF,
+    0xFFFFFFFF
+)
+
+@Composable
+fun CustomizationScreen(
+    settings: HomeSettings,
+    onSettingsChange: (HomeSettings) -> Unit,
+    onBack: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "Назад"
+                    )
+                }
+
+                Text(
+                    text = "Персонализация",
+                    fontSize = 23.sp,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            SettingsSection(title = "Внешний вид") {
+                Text(
+                    text = "Тема интерфейса",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = {
+                                onSettingsChange(
+                                    settings.copy(themeMode = mode)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    when (mode) {
+                                        ThemeMode.SYSTEM -> "Система"
+                                        ThemeMode.DARK -> "Тёмная"
+                                        ThemeMode.LIGHT -> "Светлая"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                Text(
+                    text = "Акцентный цвет",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    accentPresets.forEach { colorValue ->
+                        val selected = settings.accentColor == colorValue
+
+                        Surface(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(colorValue))
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    },
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    onSettingsChange(
+                                        settings.copy(accentColor = colorValue)
+                                    )
+                                },
+                            color = Color(colorValue),
+                            shape = CircleShape
+                        ) {}
+                    }
+                }
+            }
+
+            SettingsSection(title = "Рабочий стол") {
+                SettingSlider(
+                    title = "Количество столбцов",
+                    value = settings.gridColumns,
+                    range = 3..8,
+                    onValueChange = {
+                        onSettingsChange(
+                            settings.copy(gridColumns = it)
+                        )
+                    }
+                )
+
+                SettingSlider(
+                    title = "Размер иконок",
+                    value = settings.iconSizeDp,
+                    range = 40..96,
+                    onValueChange = {
+                        onSettingsChange(
+                            settings.copy(iconSizeDp = it)
+                        )
+                    }
+                )
+            }
+
+            SettingsSection(title = "Док-панель") {
+                SettingSwitch(
+                    title = "Показывать док-панель",
+                    checked = settings.dockEnabled,
+                    onCheckedChange = {
+                        onSettingsChange(
+                            settings.copy(dockEnabled = it)
+                        )
+                    }
+                )
+
+                SettingSlider(
+                    title = "Количество значков",
+                    value = settings.dockIconCount,
+                    range = 3..8,
+                    onValueChange = {
+                        onSettingsChange(
+                            settings.copy(dockIconCount = it)
+                        )
+                    }
+                )
+            }
+
+            SettingsSection(title = "Часы") {
+                SettingSwitch(
+                    title = "Показывать часы",
+                    checked = settings.clockVisible,
+                    onCheckedChange = {
+                        onSettingsChange(
+                            settings.copy(clockVisible = it)
+                        )
+                    }
+                )
+
+                SettingSlider(
+                    title = "Размер часов",
+                    value = settings.clockSizeSp,
+                    range = 24..100,
+                    onValueChange = {
+                        onSettingsChange(
+                            settings.copy(clockSizeSp = it)
+                        )
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 14.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+}
+
+@Composable
+private fun SettingSlider(
+    title: String,
+    value: Int,
+    range: IntRange,
+    onValueChange: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = value.toString(),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Slider(
+            value = value.toFloat(),
+            onValueChange = {
+                onValueChange(it.roundToInt().coerceIn(range))
+            },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = (range.last - range.first - 1).coerceAtLeast(0)
+        )
+    }
+}
