@@ -628,7 +628,6 @@ private fun HomeWorkspace(
                         onClick = { if (!editMode) onLaunch(app) },
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
-                        gridColumns = gridColumns,
                         onEnterEditMode = { editMode = true; showHomeActions = true },
                         onDropTo = { dropPoint ->
                             val target = desktopApps.firstOrNull { candidate ->
@@ -1093,7 +1092,6 @@ private fun AppTile(
     onClick: () -> Unit,
     iconPackRevision: Int = 0,
     editMode: Boolean = false,
-    gridColumns: Int = 4,
     onEnterEditMode: () -> Unit = {},
     onDropTo: (Offset) -> Unit = {},
     onPositioned: (Rect) -> Unit = {},
