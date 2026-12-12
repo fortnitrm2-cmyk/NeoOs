@@ -96,7 +96,7 @@ fun CustomizationScreen(
                 }
 
                 Text(
-                    text = "Персонализация",
+                    text = "Настройки NeoOS",
                     fontSize = 23.sp,
                     color = MaterialTheme.colorScheme.onBackground
                 )
