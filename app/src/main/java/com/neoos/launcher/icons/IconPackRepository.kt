@@ -63,15 +63,29 @@ class IconPackRepository(context: Context) {
             packageName,
             Context.CONTEXT_IGNORE_SECURITY
         )
-        val xml = packContext.assets.open("appfilter.xml").use { it.readBytes() }
+        val xml = runCatching {
+            packContext.assets.open("appfilter.xml").use { it.readBytes() }
+        }.getOrElse {
+            val resourceId = packContext.resources.getIdentifier(
+                "appfilter",
+                "xml",
+                packageName
+            )
+            require(resourceId != 0) { "В наборе нет appfilter.xml" }
+            packContext.resources.openRawResource(resourceId).use { it.readBytes() }
+        }
         require(xml.isNotEmpty()) { "В наборе нет appfilter.xml" }
 
         val mappings = parseAppFilter(xml)
         require(mappings.isNotEmpty()) { "В наборе не найдены сопоставления иконок" }
 
+        val packLabel = runCatching {
+            packContext.applicationInfo.loadLabel(packContext.packageManager).toString()
+        }.getOrDefault(packageName)
         saveState(
             type = "apk",
             source = packageName,
+            label = packLabel,
             mappings = mappings
         )
         mappings.size
@@ -194,7 +208,12 @@ class IconPackRepository(context: Context) {
                 "В ZIP не найдены изображения из appfilter.xml"
             }
 
-            saveState("zip", destination.absolutePath, resolved.mapValues { mappings.getValue(it.value) })
+            saveState(
+                type = "zip",
+                source = destination.absolutePath,
+                label = "ZIP: импортированный набор",
+                mappings = resolved.mapValues { mappings.getValue(it.value) }
+            )
             return resolved.size
         }
     }
@@ -234,7 +253,8 @@ class IconPackRepository(context: Context) {
     fun activePackLabel(): String? {
         val type = preferences.getString(KEY_TYPE, null) ?: return null
         val source = preferences.getString(KEY_SOURCE, null) ?: return null
-        return if (type == "zip") "ZIP: импортированный набор" else source
+        return preferences.getString(KEY_LABEL, null)
+            ?: if (type == "zip") "ZIP: импортированный набор" else source
     }
 
     fun clear() {
@@ -273,6 +293,7 @@ class IconPackRepository(context: Context) {
     private fun saveState(
         type: String,
         source: String,
+        label: String,
         mappings: Map<String, String>
     ) {
         val json = JSONObject()
@@ -282,6 +303,7 @@ class IconPackRepository(context: Context) {
         preferences.edit()
             .putString(KEY_TYPE, type)
             .putString(KEY_SOURCE, source)
+            .putString(KEY_LABEL, label)
             .putString(KEY_MAPPINGS, json.toString())
             .apply()
     }
@@ -306,6 +328,7 @@ class IconPackRepository(context: Context) {
     companion object {
         private const val KEY_TYPE = "type"
         private const val KEY_SOURCE = "source"
+        private const val KEY_LABEL = "label"
         private const val KEY_MAPPINGS = "mappings"
         private const val MAX_ARCHIVE_BYTES = 40L * 1024L * 1024L
         private const val MAX_EXTRACTED_BYTES = 40L * 1024L * 1024L
