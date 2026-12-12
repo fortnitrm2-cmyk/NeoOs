@@ -1,6 +1,8 @@
 name: Build NeoOS APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
