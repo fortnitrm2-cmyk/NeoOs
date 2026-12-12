@@ -318,7 +318,7 @@ fun HomeScreen(
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
-            iconPackRevision = iconPackRevision
+            iconPackRevision = iconPackRevision + settings.iconPackVersion
         )
     } else {
         HomeWorkspace(
@@ -338,7 +338,7 @@ fun HomeScreen(
             onLaunch = { app ->
                 appRepository.launch(app, context)
             },
-            iconPackRevision = iconPackRevision,
+            iconPackRevision = iconPackRevision + settings.iconPackVersion,
             onPageChange = { page ->
                 settingsViewModel.updateSettings {
                     it.copy(currentPage = page.coerceIn(0, pageCount - 1))
