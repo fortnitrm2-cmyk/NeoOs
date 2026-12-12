@@ -607,7 +607,8 @@ private fun HomeWorkspace(
 
             HomeWidgetsSection(
                 currentPage = settings.currentPage.coerceIn(0, settings.pageCount.coerceIn(1, 9) - 1),
-                pageCount = settings.pageCount.coerceIn(1, 9)
+                pageCount = settings.pageCount.coerceIn(1, 9),
+                glassEnabled = settings.liquidGlassEnabled
             )
 
             Spacer(Modifier.height(6.dp))
@@ -615,7 +616,8 @@ private fun HomeWorkspace(
                 folders = folders,
                 apps = allApps,
                 onFoldersChange = onFoldersChange,
-                onLaunch = onLaunch
+                onLaunch = onLaunch,
+                glassEnabled = settings.liquidGlassEnabled
             )
 
             Row(
