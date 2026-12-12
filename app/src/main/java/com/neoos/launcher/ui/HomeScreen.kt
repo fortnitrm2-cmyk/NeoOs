@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items as lazyItems
@@ -465,6 +466,9 @@ private fun HomeWorkspace(
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
     var folderMenuId by remember { mutableStateOf<String?>(null) }
     var renameFolderId by remember { mutableStateOf<String?>(null) }
+    var resizeFolderId by remember { mutableStateOf<String?>(null) }
+    var resizeWidth by remember { mutableStateOf(1) }
+    var resizeHeight by remember { mutableStateOf(1) }
     var folderName by remember { mutableStateOf("") }
 
     Box(
@@ -698,11 +702,14 @@ private fun HomeWorkspace(
 
                 items(
                     items = folders,
-                    key = { "folder/${it.id}" }
+                    key = { "folder/${it.id}" },
+                    span = { folder -> GridItemSpan(folder.widthCells.coerceIn(1, gridColumns)) }
                 ) { folder ->
                     val folderApps = allApps.filter { it.packageName in folder.packageNames }
                     Column(
                         modifier = Modifier
+                            .fillMaxWidth()
+                            .height((96 * folder.heightCells.coerceIn(1, 4)).dp)
                             .onGloballyPositioned { coordinates ->
                                 val bounds = coordinates.boundsInRoot()
                                 if (folderTileBounds[folder.id] != bounds) {
@@ -771,6 +778,15 @@ private fun HomeWorkspace(
                                 folderMenuId = null
                                 folderName = folder.name
                                 renameFolderId = folder.id
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Изменить размер") },
+                            onClick = {
+                                folderMenuId = null
+                                resizeFolderId = folder.id
+                                resizeWidth = folder.widthCells.coerceIn(1, 4)
+                                resizeHeight = folder.heightCells.coerceIn(1, 4)
                             }
                         )
                         DropdownMenuItem(
@@ -899,6 +915,49 @@ private fun HomeWorkspace(
                     },
                     dismissButton = {
                         TextButton(onClick = { renameFolderId = null }) { Text("Отмена") }
+                    }
+                )
+            }
+
+            val folderToResize = folders.firstOrNull { it.id == resizeFolderId }
+            if (folderToResize != null) {
+                AlertDialog(
+                    onDismissRequest = { resizeFolderId = null },
+                    title = { Text("Размер папки") },
+                    text = {
+                        Column {
+                            listOf(1 to 1, 2 to 1, 2 to 2, 3 to 2, 3 to 3).forEach { (width, height) ->
+                                TextButton(
+                                    onClick = {
+                                        resizeWidth = width
+                                        resizeHeight = height
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "${width} × ${height}" +
+                                            if (resizeWidth == width && resizeHeight == height) "  ✓" else ""
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                onFoldersChange(
+                                    folders.map { folder ->
+                                        if (folder.id == folderToResize.id) {
+                                            folder.copy(widthCells = resizeWidth, heightCells = resizeHeight)
+                                        } else folder
+                                    }
+                                )
+                                resizeFolderId = null
+                            }
+                        ) { Text("Применить") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { resizeFolderId = null }) { Text("Отмена") }
                     }
                 )
             }
