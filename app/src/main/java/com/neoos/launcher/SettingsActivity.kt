@@ -1,0 +1,127 @@
+package com.neoos.launcher
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.neoos.launcher.home.HomeSettingsViewModel
+import com.neoos.launcher.icons.IconPackRepository
+import com.neoos.launcher.ui.CustomizationScreen
+import com.neoos.launcher.ui.theme.NeoOSTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SettingsActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        setContent {
+            val settingsViewModel: HomeSettingsViewModel = viewModel()
+            val settings by settingsViewModel.settings
+            val context = this@SettingsActivity
+            val iconPackRepository = remember(context) {
+                IconPackRepository(context)
+            }
+            val scope = rememberCoroutineScope()
+            var refreshKey by remember { mutableStateOf(0) }
+            var status by remember { mutableStateOf<String?>(null) }
+            val installedPacks = remember(refreshKey) {
+                iconPackRepository.installedPacks()
+            }
+            val activePack = remember(refreshKey) {
+                iconPackRepository.activePackLabel()
+            }
+
+            val wallpaperPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                    settingsViewModel.updateSettings {
+                        it.copy(wallpaperUri = uri.toString())
+                    }
+                }
+            }
+
+            NeoOSTheme(
+                themeMode = settings.themeMode,
+                accentColor = settings.accentColor
+            ) {
+                CustomizationScreen(
+                    settings = settings,
+                    onSettingsChange = { updated ->
+                        settingsViewModel.updateSettings { updated }
+                    },
+                    onSelectWallpaper = {
+                        wallpaperPicker.launch(arrayOf("image/*"))
+                    },
+                    onClearWallpaper = {
+                        settingsViewModel.updateSettings {
+                            it.copy(wallpaperUri = null)
+                        }
+                    },
+                    installedIconPacks = installedPacks,
+                    activeIconPackLabel = activePack,
+                    onRefreshInstalledPacks = { refreshKey++ },
+                    iconPackStatus = status,
+                    onSelectInstalledIconPack = { packageName ->
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                iconPackRepository.activateInstalledPack(packageName)
+                            }
+                            status = result.fold(
+                                { "Подключено иконок: $it" },
+                                { "Не удалось открыть набор: ${it.message ?: "ошибка"}" }
+                            )
+                            refreshKey++
+                        }
+                    },
+                    onImportZip = { url ->
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                iconPackRepository.importZipFromUrl(url)
+                            }
+                            status = result.fold(
+                                { "Импортировано иконок: $it" },
+                                { "Ошибка ZIP: ${it.message ?: "неизвестная ошибка"}" }
+                            )
+                            refreshKey++
+                        }
+                    },
+                    onOpenApkUrl = { url ->
+                        runCatching {
+                            val parsed = Uri.parse(url.trim())
+                            require(parsed.scheme.equals("https", ignoreCase = true))
+                            startActivity(Intent(Intent.ACTION_VIEW, parsed))
+                            status = "Установи APK через Android, затем обнови список наборов."
+                        }.onFailure {
+                            status = "Для APK нужна корректная HTTPS-ссылка."
+                        }
+                    },
+                    onResetIconPack = {
+                        iconPackRepository.clear()
+                        refreshKey++
+                        status = "Используются стандартные иконки."
+                    },
+                    onBack = { finish() }
+                )
+            }
+        }
+    }
+}
