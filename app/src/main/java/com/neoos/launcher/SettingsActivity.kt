@@ -2,11 +2,15 @@ package com.neoos.launcher
 
 import android.content.Intent
 import android.net.Uri
+import android.app.role.RoleManager
+import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +35,31 @@ class SettingsActivity : ComponentActivity() {
             val settingsViewModel: HomeSettingsViewModel = viewModel()
             val settings by settingsViewModel.settings
             val context = this@SettingsActivity
+            val roleManager = remember(context) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    context.getSystemService(RoleManager::class.java)
+                } else {
+                    null
+                }
+            }
+            var isDefaultLauncher by remember { mutableStateOf(false) }
+            val roleRequestLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) {
+                isDefaultLauncher = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+                } else {
+                    false
+                }
+            }
+            LaunchedEffect(roleManager) {
+                isDefaultLauncher = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+                } else {
+                    false
+                }
+            }
+
             val iconPackRepository = remember(context) {
                 IconPackRepository(context)
             }
@@ -159,6 +188,20 @@ class SettingsActivity : ComponentActivity() {
                         mtzPicker.launch(arrayOf("*/*"))
                     },
                     mtzThemeStatus = status,
+                    isDefaultLauncher = isDefaultLauncher,
+                    onChooseDefaultLauncher = {
+                        val request = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            roleManager
+                                ?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
+                                ?.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                                ?: Intent(Settings.ACTION_HOME_SETTINGS)
+                        } else {
+                            Intent(Settings.ACTION_HOME_SETTINGS)
+                        }
+                        runCatching {
+                            roleRequestLauncher.launch(request)
+                        }
+                    },
                     onBack = { finish() }
                 )
             }
