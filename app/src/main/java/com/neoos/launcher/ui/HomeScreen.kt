@@ -19,7 +19,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -529,6 +529,28 @@ private fun HomeWorkspace(
                 .padding(horizontal = 18.dp)
                 .padding(top = 10.dp, bottom = 8.dp)
         ) {
+            if (editMode) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    color = Color.Black.copy(alpha = 0.48f),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Редактирование", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Удерживай значок и перетащи для перемещения", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { editMode = false }) {
+                            Text("Готово", color = Color.White)
+                        }
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1023,14 +1045,14 @@ private fun AppTile(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
-                    if (editMode) onEnterEditMode() else showAppMenu = true
+                    if (!editMode) showAppMenu = true
                 }
             )
-            .pointerInput(editMode) {
+            .pointerInput(editMode, gridColumns) {
                 if (editMode) {
                     var dragX = 0f
                     var dragY = 0f
-                    detectDragGestures(
+                    detectDragGesturesAfterLongPress(
                         onDrag = { change, amount ->
                             change.consume()
                             dragX += amount.x
