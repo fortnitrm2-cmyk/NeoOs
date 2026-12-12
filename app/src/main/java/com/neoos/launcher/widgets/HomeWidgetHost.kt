@@ -55,7 +55,6 @@ class HomeWidgetHost(context: Context) {
 
     fun saveWidgetIds(ids: List<Int>) {
         val array = JSONArray()
-
         ids.distinct().forEach { id ->
             if (id > 0) array.put(id)
         }
@@ -98,31 +97,57 @@ class HomeWidgetHost(context: Context) {
         val raw = preferences.getString(
             WIDGET_PLACEMENTS_KEY,
             null
-        ) ?: return emptyList()
+        )
 
-        return runCatching {
-            val array = JSONArray(raw)
+        val savedPlacements = if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching {
+                val array = JSONArray(raw)
 
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val id = item.optInt("id", -1)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.optJSONObject(index) ?: continue
+                        val id = item.optInt("id", -1)
 
-                    if (id > 0) {
-                        add(
-                            HomeWidgetPlacement(
-                                appWidgetId = id,
-                                page = item.optInt("page", 0).coerceAtLeast(0),
-                                column = item.optInt("column", 0).coerceAtLeast(0),
-                                row = item.optInt("row", 0).coerceAtLeast(0),
-                                spanX = item.optInt("spanX", 2).coerceIn(1, 8),
-                                spanY = item.optInt("spanY", 2).coerceIn(1, 10)
+                        if (id > 0) {
+                            add(
+                                HomeWidgetPlacement(
+                                    appWidgetId = id,
+                                    page = item.optInt("page", 0).coerceAtLeast(0),
+                                    column = item.optInt("column", 0).coerceAtLeast(0),
+                                    row = item.optInt("row", 0).coerceAtLeast(0),
+                                    spanX = item.optInt("spanX", 2).coerceIn(1, 8),
+                                    spanY = item.optInt("spanY", 2).coerceIn(1, 10)
+                                )
                             )
-                        )
+                        }
                     }
-                }
-            }.distinctBy { it.appWidgetId }
-        }.getOrDefault(emptyList())
+                }.distinctBy { it.appWidgetId }
+            }.getOrDefault(emptyList())
+        }
+
+        // Переносим виджеты из старых версий, где сохранялись только ID.
+        val savedIds = savedPlacements.mapTo(mutableSetOf()) {
+            it.appWidgetId
+        }
+
+        val missingPlacements = loadWidgetIds()
+            .filterNot { it in savedIds }
+            .map { id ->
+                HomeWidgetPlacement(
+                    appWidgetId = id,
+                    page = 0
+                )
+            }
+
+        if (missingPlacements.isNotEmpty()) {
+            val migrated = savedPlacements + missingPlacements
+            saveWidgetPlacements(migrated)
+            return migrated
+        }
+
+        return savedPlacements
     }
 
     fun saveWidgetPlacements(
