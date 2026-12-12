@@ -3,6 +3,8 @@ package com.neoos.launcher.ui
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,21 +35,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.neoos.launcher.MainActivity
 import com.neoos.launcher.widgets.HomeWidgetHost
+
+private tailrec fun Context.findActivity(): Activity? {
+    return when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+}
 
 @Composable
 fun HomeWidgetsSection() {
     val context = LocalContext.current
-    val activity = context as? Activity ?: return
-    val mainActivity = activity as? MainActivity ?: return
-    val widgetHost: HomeWidgetHost = mainActivity.neoWidgetHost
+    val activity = context.findActivity() ?: return
+    val widgetHost = remember(activity) {
+        (activity as? com.neoos.launcher.MainActivity)?.neoWidgetHost
+    } ?: return
 
-    var widgetIds by remember {
+    var widgetIds by remember(widgetHost) {
         mutableStateOf(widgetHost.loadWidgetIds())
     }
 
@@ -107,7 +118,10 @@ fun HomeWidgetsSection() {
                     providerInfo.provider.packageName,
                     configureClass.className
                 )
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                putExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    id
+                )
             }
 
             configureLauncher.launch(configureIntent)
@@ -125,7 +139,10 @@ fun HomeWidgetsSection() {
         val pickerIntent = Intent(
             AppWidgetManager.ACTION_APPWIDGET_PICK
         ).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            putExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                id
+            )
         }
 
         runCatching {
@@ -146,14 +163,16 @@ fun HomeWidgetsSection() {
         ) {
             Text(
                 text = "Виджеты",
-                color = androidx.compose.ui.graphics.Color.White,
+                color = Color.White,
                 fontSize = 16.sp,
                 modifier = Modifier.weight(1f)
             )
 
-            Button(onClick = { openWidgetPicker() }) {
+            Button(
+                onClick = { openWidgetPicker() }
+            ) {
                 Icon(
-                    Icons.Default.Add,
+                    imageVector = Icons.Default.Add,
                     contentDescription = null
                 )
                 Text("Добавить")
@@ -163,9 +182,7 @@ fun HomeWidgetsSection() {
         if (widgetIds.isEmpty()) {
             Text(
                 text = "Здесь будут виджеты установленных приложений.",
-                color = androidx.compose.ui.graphics.Color.White.copy(
-                    alpha = 0.6f
-                ),
+                color = Color.White.copy(alpha = 0.6f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(vertical = 10.dp)
             )
@@ -180,14 +197,13 @@ fun HomeWidgetsSection() {
                     items = widgetIds,
                     key = { it }
                 ) { id ->
-                    val providerInfo = widgetHost.manager.getAppWidgetInfo(id)
+                    val providerInfo =
+                        widgetHost.manager.getAppWidgetInfo(id)
 
                     if (providerInfo != null) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            color = androidx.compose.ui.graphics.Color.White.copy(
-                                alpha = 0.07f
-                            ),
+                            color = Color.White.copy(alpha = 0.07f),
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(
                                 20.dp
                             )
@@ -202,20 +218,21 @@ fun HomeWidgetsSection() {
                                         text = providerInfo.loadLabel(
                                             context.packageManager
                                         ).toString(),
-                                        color = androidx.compose.ui.graphics.Color.White,
+                                        color = Color.White,
                                         modifier = Modifier.weight(1f)
                                     )
 
                                     IconButton(
                                         onClick = {
                                             widgetHost.removeWidgetId(id)
-                                            widgetIds = widgetHost.loadWidgetIds()
+                                            widgetIds =
+                                                widgetHost.loadWidgetIds()
                                         }
                                     ) {
                                         Icon(
-                                            Icons.Default.Close,
+                                            imageVector = Icons.Default.Close,
                                             contentDescription = "Удалить виджет",
-                                            tint = androidx.compose.ui.graphics.Color.White
+                                            tint = Color.White
                                         )
                                     }
                                 }
@@ -225,7 +242,10 @@ fun HomeWidgetsSection() {
                                 AndroidView(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 100.dp, max = 360.dp),
+                                        .heightIn(
+                                            min = 100.dp,
+                                            max = 360.dp
+                                        ),
                                     factory = { viewContext ->
                                         widgetHost.host.createView(
                                             viewContext,
@@ -234,7 +254,10 @@ fun HomeWidgetsSection() {
                                         )
                                     },
                                     update = { view ->
-                                        view.setAppWidget(id, providerInfo)
+                                        view.setAppWidget(
+                                            id,
+                                            providerInfo
+                                        )
                                     }
                                 )
                             }
