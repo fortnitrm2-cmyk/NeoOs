@@ -302,15 +302,15 @@ fun HomeScreen(
             .take(settings.dockIconCount.coerceIn(3, 8))
     }
 
+    val pageCount = settings.pageCount.coerceIn(1, 9)
+    val currentPage = settings.currentPage.coerceIn(0, pageCount - 1)
+
     val appsInsideFolders = remember(folders) {
         folders.flatMap { it.packageNames }.toSet()
     }
     val pageFolders = remember(folders, currentPage) {
         folders.filter { it.pageIndex == currentPage }
     }
-
-    val pageCount = settings.pageCount.coerceIn(1, 9)
-    val currentPage = settings.currentPage.coerceIn(0, pageCount - 1)
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val adaptiveGridColumns = when {
         screenWidthDp >= 900 -> 9
