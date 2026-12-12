@@ -689,7 +689,8 @@ private fun HomeWorkspace(
                                         onFoldersChange(
                                             folders + HomeFolder(
                                                 name = target.label,
-                                                packageNames = listOf(target.packageName, app.packageName)
+                                                packageNames = listOf(target.packageName, app.packageName),
+                                                pageIndex = currentPage
                                             )
                                         )
                                     }
