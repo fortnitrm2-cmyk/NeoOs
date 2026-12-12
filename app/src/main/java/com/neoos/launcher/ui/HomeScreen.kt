@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -277,11 +278,18 @@ fun HomeScreen(
 
     val pageCount = settings.pageCount.coerceIn(1, 9)
     val currentPage = settings.currentPage.coerceIn(0, pageCount - 1)
-    val appsPerPage = settings.gridColumns.coerceIn(3, 5) * 2
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val adaptiveGridColumns = when {
+        screenWidthDp >= 900 -> 9
+        screenWidthDp >= 720 -> 7
+        screenWidthDp >= 600 -> 6
+        else -> settings.gridColumns.coerceIn(3, 5)
+    }
+    val appsPerPage = adaptiveGridColumns * 2
 
     val desktopApps = remember(
         apps,
-        settings.gridColumns,
+        adaptiveGridColumns,
         appsInsideFolders,
         currentPage
     ) {
@@ -315,6 +323,7 @@ fun HomeScreen(
     } else {
         HomeWorkspace(
             settings = settings,
+            gridColumns = adaptiveGridColumns,
             desktopApps = desktopApps,
             allApps = apps,
             folders = folders,
@@ -428,6 +437,7 @@ private fun rememberWallpaperImage(uriString: String?): ImageBitmap? {
 @Composable
 private fun HomeWorkspace(
     settings: HomeSettings,
+    gridColumns: Int,
     desktopApps: List<LauncherApp>,
     allApps: List<LauncherApp>,
     folders: List<HomeFolder>,
@@ -510,9 +520,7 @@ private fun HomeWorkspace(
             Spacer(Modifier.height(12.dp))
             if (desktopApps.isNotEmpty()) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(
-                        settings.gridColumns.coerceIn(3, 5)
-                    ),
+                    columns = GridCells.Fixed(gridColumns),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp),
