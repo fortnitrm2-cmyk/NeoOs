@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -490,6 +491,7 @@ private fun HomeWorkspace(
     val wallpaper = rememberWallpaperImage(settings.wallpaperUri)
     var showHomeActions by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
+    var appToMoveToFolder by remember { mutableStateOf<LauncherApp?>(null) }
 
     Box(
         modifier = modifier.fillMaxSize().pointerInput(Unit) {
@@ -622,7 +624,8 @@ private fun HomeWorkspace(
                         editMode = editMode,
                         gridColumns = gridColumns,
                         onEnterEditMode = { editMode = true; showHomeActions = true },
-                        onReorder = { direction -> onReorderApps(app, direction) }
+                        onReorder = { direction -> onReorderApps(app, direction) },
+                        onAddToFolder = { appToMoveToFolder = app }
                     )
                 }
             }
@@ -691,6 +694,71 @@ private fun HomeWorkspace(
                     }
                 }
             }
+        }
+
+        appToMoveToFolder?.let { selectedApp ->
+            AlertDialog(
+                onDismissRequest = { appToMoveToFolder = null },
+                title = { Text("Добавить в папку") },
+                text = {
+                    Column {
+                        if (folders.isEmpty()) {
+                            Text("Папок пока нет. Создай новую, чтобы сгруппировать приложения.")
+                        } else {
+                            folders.forEach { folder ->
+                                TextButton(
+                                    onClick = {
+                                        val updated = folders.map { current ->
+                                            val withoutApp = current.packageNames.filterNot {
+                                                it == selectedApp.packageName
+                                            }
+                                            if (current.id == folder.id) {
+                                                current.copy(
+                                                    packageNames = (withoutApp + selectedApp.packageName).distinct()
+                                                )
+                                            } else {
+                                                current.copy(packageNames = withoutApp)
+                                            }
+                                        }
+                                        onFoldersChange(updated)
+                                        appToMoveToFolder = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(folder.name)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val cleaned = folders.map { folder ->
+                                folder.copy(
+                                    packageNames = folder.packageNames.filterNot {
+                                        it == selectedApp.packageName
+                                    }
+                                )
+                            }
+                            onFoldersChange(
+                                cleaned + HomeFolder(
+                                    name = selectedApp.label,
+                                    packageNames = listOf(selectedApp.packageName)
+                                )
+                            )
+                            appToMoveToFolder = null
+                        }
+                    ) {
+                        Text("Создать папку")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { appToMoveToFolder = null }) {
+                        Text("Отмена")
+                    }
+                }
+            )
         }
 
         if (showHomeActions) {
@@ -1010,7 +1078,8 @@ private fun AppTile(
     editMode: Boolean = false,
     gridColumns: Int = 4,
     onEnterEditMode: () -> Unit = {},
-    onReorder: (Int) -> Unit = {}
+    onReorder: (Int) -> Unit = {},
+    onAddToFolder: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val iconPackRepository = remember(context) { IconPackRepository(context) }
@@ -1148,6 +1217,14 @@ private fun AppTile(
             onClick = {
                 showAppMenu = false
                 onEnterEditMode()
+            }
+        )
+
+        DropdownMenuItem(
+            text = { Text("Добавить в папку") },
+            onClick = {
+                showAppMenu = false
+                onAddToFolder()
             }
         )
 
