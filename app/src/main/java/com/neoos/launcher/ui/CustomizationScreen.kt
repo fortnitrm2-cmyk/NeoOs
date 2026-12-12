@@ -173,6 +173,20 @@ fun CustomizationScreen(
                 )
 
                 SettingSlider(
+                    title = "Количество страниц",
+                    value = settings.pageCount.coerceIn(1, 9),
+                    range = 1..9,
+                    onValueChange = { count ->
+                        onSettingsChange(
+                            settings.copy(
+                                pageCount = count,
+                                currentPage = settings.currentPage.coerceAtMost(count - 1)
+                            )
+                        )
+                    }
+                )
+
+                SettingSlider(
                     title = "Размер иконок",
                     value = settings.iconSizeDp,
                     range = 40..96,
