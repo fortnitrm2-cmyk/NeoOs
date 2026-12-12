@@ -66,6 +66,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -356,15 +362,14 @@ fun HomeScreen(
             },
             onOpenDrawer = { showAppDrawer = true },
             onOpenCustomization = { showCustomization = true },
-            onReorderApps = { app, direction ->
-                val currentIndex = savedAppOrder.indexOf(app.packageName)
-                if (currentIndex >= 0) {
-                    // A directional swipe is only a reorder gesture. Folder creation must
-                    // happen through an explicit target/drop interaction, never by accident.
+            onReorderApps = { draggedApp, targetApp ->
+                val fromIndex = savedAppOrder.indexOf(draggedApp.packageName)
+                val targetIndex = savedAppOrder.indexOf(targetApp.packageName)
+                if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
                     savedAppOrder = appOrderRepository.move(
                         savedAppOrder,
-                        currentIndex,
-                        currentIndex + direction
+                        fromIndex,
+                        targetIndex
                     )
                     appOrderRepository.save(savedAppOrder)
                 }
@@ -481,7 +486,7 @@ private fun HomeWorkspace(
     onOpenSettings: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenCustomization: () -> Unit,
-    onReorderApps: (LauncherApp, Int) -> Unit,
+    onReorderApps: (LauncherApp, LauncherApp) -> Unit,
     onLaunch: (LauncherApp) -> Unit,
     iconPackRevision: Int,
     onPageChange: (Int) -> Unit,
@@ -492,6 +497,7 @@ private fun HomeWorkspace(
     var showHomeActions by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
     var appToMoveToFolder by remember { mutableStateOf<LauncherApp?>(null) }
+    var appTileBounds by remember { mutableStateOf<Map<String, Rect>>(emptyMap()) }
 
     Box(
         modifier = modifier.fillMaxSize().pointerInput(Unit) {
@@ -624,7 +630,18 @@ private fun HomeWorkspace(
                         editMode = editMode,
                         gridColumns = gridColumns,
                         onEnterEditMode = { editMode = true; showHomeActions = true },
-                        onReorder = { direction -> onReorderApps(app, direction) },
+                        onDropTo = { dropPoint ->
+                            val target = desktopApps.firstOrNull { candidate ->
+                                candidate.packageName != app.packageName &&
+                                    appTileBounds[candidate.packageName]?.contains(dropPoint) == true
+                            }
+                            if (target != null) onReorderApps(app, target)
+                        },
+                        onPositioned = { bounds ->
+                            if (appTileBounds[app.packageName] != bounds) {
+                                appTileBounds = appTileBounds + (app.packageName to bounds)
+                            }
+                        },
                         onAddToFolder = { appToMoveToFolder = app }
                     )
                 }
@@ -1078,7 +1095,8 @@ private fun AppTile(
     editMode: Boolean = false,
     gridColumns: Int = 4,
     onEnterEditMode: () -> Unit = {},
-    onReorder: (Int) -> Unit = {},
+    onDropTo: (Offset) -> Unit = {},
+    onPositioned: (Rect) -> Unit = {},
     onAddToFolder: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1115,8 +1133,23 @@ private fun AppTile(
         }
     }
 
+    var layoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var dropPoint by remember { mutableStateOf(Offset.Unspecified) }
+
     Column(
         modifier = Modifier
+            .onGloballyPositioned { coordinates ->
+                layoutCoordinates = coordinates
+                onPositioned(coordinates.boundsInRoot())
+            }
+            .graphicsLayer {
+                translationX = dragOffset.x
+                translationY = dragOffset.y
+                scaleX = if (isDragging) 1.06f else 1f
+                scaleY = if (isDragging) 1.06f else 1f
+            }
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 onClick = onClick,
@@ -1124,29 +1157,30 @@ private fun AppTile(
                     if (!editMode) showAppMenu = true
                 }
             )
-            .pointerInput(editMode, gridColumns) {
+            .pointerInput(editMode) {
                 if (editMode) {
-                    var dragX = 0f
-                    var dragY = 0f
                     detectDragGesturesAfterLongPress(
+                        onDragStart = { start ->
+                            isDragging = true
+                            dragOffset = Offset.Zero
+                            dropPoint = layoutCoordinates?.localToRoot(start) ?: Offset.Unspecified
+                        },
                         onDrag = { change, amount ->
                             change.consume()
-                            dragX += amount.x
-                            dragY += amount.y
+                            dragOffset += amount
+                            dropPoint = layoutCoordinates?.localToRoot(change.position) ?: dropPoint
                         },
                         onDragEnd = {
-                            val direction = when {
-                                kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX > 35f -> 1
-                                kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && dragX < -35f -> -1
-                                dragY > 35f -> gridColumns
-                                dragY < -35f -> -gridColumns
-                                else -> 0
-                            }
-                            if (direction != 0) onReorder(direction)
-                            dragX = 0f
-                            dragY = 0f
+                            isDragging = false
+                            dragOffset = Offset.Zero
+                            if (dropPoint.isSpecified) onDropTo(dropPoint)
+                            dropPoint = Offset.Unspecified
                         },
-                        onDragCancel = { dragX = 0f; dragY = 0f }
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffset = Offset.Zero
+                            dropPoint = Offset.Unspecified
+                        }
                     )
                 }
             }
