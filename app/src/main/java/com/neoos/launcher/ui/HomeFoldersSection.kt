@@ -38,6 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +58,9 @@ fun HomeFoldersSection(
     apps: List<LauncherApp>,
     onFoldersChange: (List<HomeFolder>) -> Unit,
     onLaunch: (LauncherApp) -> Unit,
-    glassEnabled: Boolean = true
+    glassEnabled: Boolean = true,
+    dropTargetFolderId: String? = null,
+    onFolderBounds: (String, Rect) -> Unit = { _, _ -> }
 ) {
     var selectedFolderId by rememberSaveable {
         mutableStateOf<String?>(null)
@@ -109,12 +114,16 @@ fun HomeFoldersSection(
                     val folderApps = apps.filter { it.packageName in folder.packageNames }
                     Column(
                         modifier = Modifier
+                            .onGloballyPositioned { onFolderBounds(folder.id, it.boundsInRoot()) }
                             .width((88 * folder.widthCells.coerceIn(1, 4)).dp)
                             .height((104 * folder.heightCells.coerceIn(1, 4)).dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(
-                                if (glassEnabled) Color.White.copy(alpha = 0.18f)
-                                else FolderTileBackground
+                                when {
+                                    dropTargetFolderId == folder.id -> Color(0xFF9CCBFF).copy(alpha = 0.38f)
+                                    glassEnabled -> Color.White.copy(alpha = 0.18f)
+                                    else -> FolderTileBackground
+                                }
                             )
                             .then(
                                 if (glassEnabled) Modifier.border(
