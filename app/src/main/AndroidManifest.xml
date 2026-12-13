@@ -37,8 +37,15 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="Настройки NeoOS" />
+            android:exported="true"
+            android:icon="@drawable/ic_settings_app"
+            android:label="Настройки"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"
