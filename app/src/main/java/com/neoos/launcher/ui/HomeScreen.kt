@@ -600,6 +600,7 @@ private fun HomeWorkspace(
 
             Spacer(Modifier.height(14.dp))
 
+            if (settings.homeSearchBarVisible) {
             Surface(
                 onClick = onOpenDrawer,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -623,8 +624,8 @@ private fun HomeWorkspace(
                     Text("Поиск приложений", color = Color(0xFF46515F), fontSize = 15.sp)
                 }
             }
-
             Spacer(Modifier.height(18.dp))
+            }
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
@@ -646,6 +647,7 @@ private fun HomeWorkspace(
                         onClick = { if (!editMode) onLaunch(app) },
                         iconPackRevision = iconPackRevision,
                         editMode = editMode,
+                        showLabel = settings.showIconLabels,
                         isDropTarget = dropTargetPackage == app.packageName,
                         onDragPosition = { dragPoint ->
                             dropTargetPackage = if (dragPoint == null) null else {
@@ -1093,7 +1095,8 @@ private fun HomeWorkspace(
                                 iconSizeDp = 44,
                                 compact = true,
                                 onClick = { onLaunch(app) },
-                                iconPackRevision = iconPackRevision
+                                iconPackRevision = iconPackRevision,
+                                showLabel = settings.showIconLabels
                             )
                         }
                     }
@@ -1329,7 +1332,7 @@ private fun AppDrawer(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 76.dp),
+                        columns = GridCells.Fixed(settings.appDrawerColumns.coerceIn(3, 7)),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -1417,6 +1420,7 @@ private fun AppTile(
     onClick: () -> Unit,
     iconPackRevision: Int = 0,
     editMode: Boolean = false,
+    showLabel: Boolean = true,
     onDropTo: (Offset) -> Unit = {},
     onDragPosition: (Offset?) -> Unit = {},
     isDropTarget: Boolean = false,
@@ -1553,7 +1557,7 @@ private fun AppTile(
             Text("✥", color = Color.White, fontSize = 12.sp)
         }
 
-        if (!compact) {
+        if (!compact && showLabel) {
             Spacer(Modifier.height(6.dp))
 
             Text(
