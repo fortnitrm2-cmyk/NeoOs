@@ -29,6 +29,9 @@ data class HomeSettings(
 
     val clockVisible: Boolean = true,
     val clockSizeSp: Int = 62,
+    val showIconLabels: Boolean = true,
+    val homeSearchBarVisible: Boolean = true,
+    val appDrawerColumns: Int = 4,
     val setupCompleted: Boolean = false,
     val iconPackVersion: Int = 0
 )
