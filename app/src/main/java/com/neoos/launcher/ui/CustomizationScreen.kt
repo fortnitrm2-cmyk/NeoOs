@@ -381,6 +381,23 @@ fun CustomizationScreen(
             }
 
             SettingsSection(title = "Рабочий стол", glassEnabled = settings.liquidGlassEnabled) {
+                SettingSwitch(
+                    title = "Подписи под значками",
+                    checked = settings.showIconLabels,
+                    onCheckedChange = { onSettingsChange(settings.copy(showIconLabels = it)) }
+                )
+                SettingSwitch(
+                    title = "Строка поиска на рабочем столе",
+                    checked = settings.homeSearchBarVisible,
+                    onCheckedChange = { onSettingsChange(settings.copy(homeSearchBarVisible = it)) }
+                )
+
+                SettingSlider(
+                    title = "Столбцы в меню приложений",
+                    value = settings.appDrawerColumns.coerceIn(3, 7),
+                    range = 3..7,
+                    onValueChange = { onSettingsChange(settings.copy(appDrawerColumns = it)) }
+                )
                 SettingSlider(
                     title = "Количество столбцов",
                     value = settings.gridColumns.coerceIn(3, 5),
