@@ -50,6 +50,9 @@ class HomeSettingsRepository(context: Context) {
             clockVisible = preferences.getBoolean("clock_visible", true),
             clockSizeSp = preferences.getInt("clock_size", 62)
                 .coerceIn(24, 120),
+            showIconLabels = preferences.getBoolean("show_icon_labels", true),
+            homeSearchBarVisible = preferences.getBoolean("home_search_bar_visible", true),
+            appDrawerColumns = preferences.getInt("app_drawer_columns", 4).coerceIn(3, 7),
             setupCompleted = preferences.getBoolean("setup_completed", false) &&
                 preferences.getInt("setup_version", 0) >= 2,
             iconPackVersion = preferences.getInt("icon_pack_version", 0)
@@ -84,6 +87,9 @@ class HomeSettingsRepository(context: Context) {
 
             .putBoolean("clock_visible", settings.clockVisible)
             .putInt("clock_size", settings.clockSizeSp.coerceIn(24, 120))
+            .putBoolean("show_icon_labels", settings.showIconLabels)
+            .putBoolean("home_search_bar_visible", settings.homeSearchBarVisible)
+            .putInt("app_drawer_columns", settings.appDrawerColumns.coerceIn(3, 7))
             .putBoolean("setup_completed", settings.setupCompleted)
             .putInt("setup_version", 2)
             .putInt("icon_pack_version", settings.iconPackVersion.coerceAtLeast(0))
